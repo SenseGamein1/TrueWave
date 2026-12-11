@@ -1,0 +1,428 @@
+package com.truewave.callerid
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.role.RoleManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.truewave.callerid.domain.model.StartupTab
+import com.truewave.callerid.service.PostCallNotifier
+import com.truewave.callerid.ui.MainViewModel
+import com.truewave.callerid.ui.PermissionHealth
+import com.truewave.callerid.ui.components.CallerProfileCard
+import com.truewave.callerid.ui.screens.*
+import com.truewave.callerid.ui.theme.TrueWaveTheme
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+    private var requestedTabOverride by mutableStateOf<StartupTab?>(null)
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        handleDeepLinkIntent(intent)
+
+        setContent {
+            val settings by viewModel.settings.collectAsState()
+            val permissionHealth by viewModel.permissionHealth.collectAsState()
+            val selectedProfile by viewModel.selectedCallProfile.collectAsState()
+            val statusMessage by viewModel.statusMessage.collectAsState()
+
+            var isUnlocked by remember { mutableStateOf(!settings.appLockEnabled) }
+            LaunchedEffect(settings.appLockEnabled) {
+                if (settings.appLockEnabled && !isUnlocked) {
+                    promptBiometricUnlock { success ->
+                        if (success) isUnlocked = true
+                    }
+                } else if (!settings.appLockEnabled) {
+                    isUnlocked = true
+                }
+            }
+
+            val startTab = remember(settings.startupTab) {
+                when (intent.getStringExtra("open_tab")) {
+                    "search" -> StartupTab.SEARCH
+                    "protection" -> StartupTab.PROTECTION
+                    "settings" -> StartupTab.SETTINGS
+                    else -> settings.startupTab
+                }
+            }
+            var currentTab by remember(startTab) { mutableStateOf(startTab) }
+            LaunchedEffect(requestedTabOverride) {
+                requestedTabOverride?.let {
+                    currentTab = it
+                    requestedTabOverride = null
+                }
+            }
+            var showOnboarding by remember(settings.onboardingCompleted) { mutableStateOf(!settings.onboardingCompleted) }
+
+            val snackbarHostState = remember { SnackbarHostState() }
+            LaunchedEffect(statusMessage) {
+                statusMessage?.let {
+                    snackbarHostState.showSnackbar(it)
+                    viewModel.clearStatusMessage()
+                }
+            }
+
+            val roleLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.StartActivityForResult()
+            ) { viewModel.refreshPermissions() }
+
+            val runtimePermsLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) {
+                viewModel.refreshPermissions()
+                viewModel.refreshRecents()
+            }
+
+            val requestRuntimePerms = {
+                val perms = buildList {
+                    add(Manifest.permission.READ_CALL_LOG)
+                    add(Manifest.permission.READ_CONTACTS)
+                    add(Manifest.permission.READ_PHONE_STATE)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        add(Manifest.permission.ANSWER_PHONE_CALLS)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }.toTypedArray()
+                runtimePermsLauncher.launch(perms)
+            }
+
+            val requestScreeningRole = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val rm = getSystemService(RoleManager::class.java)
+                    if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && !rm.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)) {
+                        roleLauncher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                    }
+                }
+            }
+
+            val requestOverlay = {
+                val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                startActivity(i)
+            }
+
+            @SuppressLint("BatteryLife")
+            val requestBattery: () -> Unit = {
+                runCatching {
+                    val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                    startActivity(i)
+                }
+            }
+
+            val openAppInfo = {
+                val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                startActivity(i)
+            }
+
+            TrueWaveTheme(settings = settings) {
+                val haptic = LocalHapticFeedback.current
+
+                if (!isUnlocked && settings.appLockEnabled) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Rounded.Lock, null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(16.dp))
+                            Text("TrueWave Locked", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = {
+                                promptBiometricUnlock { ok -> if (ok) isUnlocked = true }
+                            }) {
+                                Text("Unlock with Biometric / PIN")
+                            }
+                        }
+                    }
+                    return@TrueWaveTheme
+                }
+
+                Scaffold(
+                    snackbarHost = { SnackbarHost(snackbarHostState) },
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    bottomBar = {
+                        TrueWavePillBottomBar(
+                            currentTab = currentTab,
+                            onSelect = { tab ->
+                                if (settings.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                currentTab = tab
+                            }
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                        when (currentTab) {
+                            StartupTab.RECENTS -> RecentsScreen(
+                                viewModel = viewModel,
+                                settings = settings,
+                                permissionHealth = permissionHealth,
+                                onRequestCallLogPermission = requestRuntimePerms,
+                                onNavigateToProtection = { currentTab = StartupTab.PROTECTION }
+                            )
+                            StartupTab.SEARCH -> SearchScreen(
+                                viewModel = viewModel,
+                                settings = settings
+                            )
+                            StartupTab.PROTECTION -> ProtectionScreen(
+                                viewModel = viewModel,
+                                settings = settings
+                            )
+                            StartupTab.SETTINGS -> SettingsScreen(
+                                viewModel = viewModel,
+                                settings = settings,
+                                permissionHealth = permissionHealth,
+                                onRequestCallScreeningRole = requestScreeningRole,
+                                onRequestOverlayPermission = requestOverlay,
+                                onRequestRuntimePermissions = requestRuntimePerms,
+                                onRequestBatteryOptimization = requestBattery,
+                                onOpenAppInfo = openAppInfo
+                            )
+                        }
+                    }
+                }
+
+                // Rich Call Detail Bottom Sheet
+                selectedProfile?.let { profile ->
+                    ModalBottomSheet(onDismissRequest = { viewModel.closeCallDetail() }) {
+                        CallerProfileCard(
+                            profile = profile,
+                            spamThreshold = settings.spamScoreThreshold,
+                            onCall = { viewModel.dialNumber(profile.normalizedNumber) },
+                            onWhatsApp = { viewModel.openWhatsApp(profile.normalizedNumber) },
+                            onTelegram = { viewModel.openTelegram(profile.normalizedNumber) },
+                            onSms = { viewModel.sendSms(profile.normalizedNumber) },
+                            onSave = { viewModel.saveContact(profile.normalizedNumber, profile.displayName) },
+                            onCopy = { viewModel.copyNumber(profile.normalizedNumber) },
+                            onToggleBlock = {
+                                viewModel.saveCustomTag(profile.normalizedNumber, isBlocked = !profile.isBlocked)
+                            },
+                            onToggleVip = {
+                                viewModel.saveCustomTag(profile.normalizedNumber, isVip = !profile.isVip)
+                            },
+                            onToggleSpamOverride = { markSpam ->
+                                viewModel.saveCustomTag(profile.normalizedNumber, markedSpam = markSpam)
+                            },
+                            onSaveNote = { nick, note ->
+                                viewModel.saveCustomTag(profile.normalizedNumber, nickname = nick, note = note)
+                            },
+                            onRefresh = { viewModel.refreshProfileDetail(profile.normalizedNumber) },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+
+                if (showOnboarding) {
+                    OnboardingDialog(
+                        health = permissionHealth,
+                        onGrantRuntime = requestRuntimePerms,
+                        onGrantOverlay = requestOverlay,
+                        onGrantRole = requestScreeningRole,
+                        onFinish = {
+                            showOnboarding = false
+                            viewModel.updateSettings { it.copy(onboardingCompleted = true) }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshPermissions()
+        viewModel.refreshRecents()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("demo_showcase", false) == true) {
+            viewModel.enableDemoShowcase()
+        }
+        when (intent?.getStringExtra("open_tab")) {
+            "recents" -> requestedTabOverride = StartupTab.RECENTS
+            "search" -> requestedTabOverride = StartupTab.SEARCH
+            "protection" -> requestedTabOverride = StartupTab.PROTECTION
+            "settings" -> requestedTabOverride = StartupTab.SETTINGS
+        }
+        when (intent?.getStringExtra("showcase_action")) {
+            "preview_overlay" -> viewModel.previewRingingOverlay()
+            "test_postcall" -> viewModel.testPostCallNotification()
+        }
+        val number = intent?.getStringExtra(PostCallNotifier.EXTRA_OPEN_NOTE_NUMBER)
+            ?: intent?.getStringExtra(PostCallNotifier.EXTRA_NUMBER)
+        if (!number.isNullOrBlank()) {
+            viewModel.openProfileByNumber(number)
+        }
+    }
+
+    private fun promptBiometricUnlock(onResult: (Boolean) -> Unit) {
+        val bm = BiometricManager.from(this)
+        val canAuth = bm.canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        )
+        if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+            onResult(true)
+            return
+        }
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onResult(true)
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    onResult(false)
+                }
+            }
+        )
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock TrueWave")
+            .setSubtitle("Verify your identity to access call logs & spam rules")
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+            .build()
+        prompt.authenticate(info)
+    }
+}
+
+@Composable
+private fun TrueWavePillBottomBar(
+    currentTab: StartupTab,
+    onSelect: (StartupTab) -> Unit
+) {
+    val items: List<Triple<StartupTab, ImageVector, String>> = listOf(
+        Triple(StartupTab.RECENTS, Icons.Rounded.History, "Recents"),
+        Triple(StartupTab.SEARCH, Icons.Rounded.Search, "Search"),
+        Triple(StartupTab.PROTECTION, Icons.Rounded.Shield, "Shield"),
+        Triple(StartupTab.SETTINGS, Icons.Rounded.Tune, "Settings")
+    )
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp
+    ) {
+        items.forEach { (tab, icon, label) ->
+            NavigationBarItem(
+                selected = currentTab == tab,
+                onClick = { onSelect(tab) },
+                icon = { Icon(icon, label) },
+                label = { Text(label) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingDialog(
+    health: PermissionHealth,
+    onGrantRuntime: () -> Unit,
+    onGrantOverlay: () -> Unit,
+    onGrantRole: () -> Unit,
+    onFinish: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onFinish,
+        title = { Text("Welcome to TrueWave", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "100% open-source, ad-free Caller ID & Spam Shield designed for fast 60fps performance.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Quick 3-Tap Setup:", fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("1. Call Screening Role", modifier = Modifier.weight(1f))
+                            TextButton(onClick = onGrantRole) {
+                                Text(if (health.callScreeningRole) "Done" else "Set")
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("2. Caller Overlay", modifier = Modifier.weight(1f))
+                            TextButton(onClick = onGrantOverlay) {
+                                Text(if (health.overlay) "Done" else "Allow")
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("3. Call Log & Alerts", modifier = Modifier.weight(1f))
+                            TextButton(onClick = onGrantRuntime) {
+                                Text(if (health.callLog && health.notifications) "Done" else "Grant")
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Demo Mode is active by default so you can explore every feature right away.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onFinish) { Text("Start Using TrueWave") }
+        }
+    )
+}

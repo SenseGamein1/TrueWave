@@ -1,0 +1,23 @@
+# Built & local files
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+captures/
+.externalNativeBuild
+.cxx
+
+# Signing, secrets & release artifacts (MANDATORY)
+.signing/
+release-output/
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+!.env.example
+HELP_PROMPT.md
+AGENTS.md

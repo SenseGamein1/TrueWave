@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Expressive Shield -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,24 L76,33 C76,55 68,72 54,84 C40,72 32,55 32,33 Z" />
+    <!-- Inner Shield Cutout -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M54,29 L71,36.2 C71,54 64.5,68 54,78.2 C43.5,68 37,54 37,36.2 Z" />
+    <!-- Signal Wave Pulse -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41,54 L46.5,54 L50,43 L54,65 L58,47 L61.5,54 L67,54"
+        android:strokeColor="#7DD3FC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.8" />
+    <!-- Top Crest Accent -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M54,24 L61,27 L54,30 L47,27 Z" />
+</vector>
