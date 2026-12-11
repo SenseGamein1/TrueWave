@@ -1,6 +1,7 @@
 package com.truewave.callerid.overlay
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
+import com.truewave.callerid.ui.components.SpamRiskBar
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.ui.theme.TrueWaveTheme
 import com.truewave.callerid.util.PhoneNormalizer
@@ -55,19 +57,25 @@ fun CallerOverlayContent(
         val isSuspected = !isSpam && ((profile?.spamScore ?: 0) >= 4 || profile?.verdict == SpamVerdict.SUSPECTED_SPAM)
         val isBusiness = profile?.isVerified == true || profile?.isBusiness == true
 
+        val style = LocalTrueWaveThemeStyle.current
         val containerTarget = when {
-            isSpam -> MaterialTheme.colorScheme.errorContainer
-            isSuspected -> Color(0xFF422006)
+            isSpam -> style.semantic.spamContainer
+            isSuspected -> style.semantic.suspectContainer
             isBusiness -> MaterialTheme.colorScheme.primaryContainer
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         }
         val onContainerColor = when {
-            isSpam -> MaterialTheme.colorScheme.onErrorContainer
-            isSuspected -> Color(0xFFFEF3C7)
+            isSpam -> style.semantic.onSpamContainer
+            isSuspected -> style.semantic.onSuspectContainer
             isBusiness -> MaterialTheme.colorScheme.onPrimaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         }
-        val containerColor = if (settings.ultraLiteMode) {
+        val accentTint = when {
+            isSpam -> style.semantic.spamAccent
+            isSuspected -> style.semantic.suspectAccent
+            else -> MaterialTheme.colorScheme.primary
+        }
+        val containerColor = if (style.ultraLite) {
             containerTarget
         } else {
             animateColorAsState(containerTarget, label = "overlayColor").value
@@ -136,13 +144,13 @@ fun CallerOverlayContent(
                 return@Box
             }
 
-            val style = LocalTrueWaveThemeStyle.current
             Surface(
                 onClick = { if (settings.overlayTapToDismiss) onDismiss() },
                 shape = style.cardShape,
                 color = containerColor,
+                border = BorderStroke(1.dp, accentTint.copy(alpha = 0.42f)),
                 tonalElevation = if (style.ultraLite) 0.dp else 6.dp,
-                shadowElevation = if (style.ultraLite) 0.dp else 8.dp,
+                shadowElevation = if (style.ultraLite) 0.dp else 10.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -313,14 +321,10 @@ fun CallerOverlayContent(
                                         )
                                     }
                                 }
-                                LinearProgressIndicator(
-                                    progress = { (profile.spamScore / 10f).coerceIn(0.05f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = onContainerColor,
-                                    trackColor = onContainerColor.copy(alpha = 0.2f)
+                                SpamRiskBar(
+                                    score = profile.spamScore,
+                                    barColor = accentTint,
+                                    trackColor = onContainerColor.copy(alpha = 0.16f)
                                 )
                             }
                         }

@@ -42,24 +42,35 @@ fun CallerProfileCard(
     val isSuspected = !isSpam && (profile.spamScore >= 4 || profile.verdict == SpamVerdict.SUSPECTED_SPAM)
     val isBusiness = profile.isVerified || profile.isBusiness
 
+    val style = LocalTrueWaveThemeStyle.current
     val containerColor = when {
-        isSpam -> MaterialTheme.colorScheme.errorContainer
-        isSuspected -> Color(0xFF422006)
-        isBusiness -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isSpam -> style.semantic.spamContainer
+        isSuspected -> style.semantic.suspectContainer
+        isBusiness -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (style.isDark) 0.55f else 0.72f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     val contentColor = when {
-        isSpam -> MaterialTheme.colorScheme.onErrorContainer
-        isSuspected -> Color(0xFFFEF3C7)
+        isSpam -> style.semantic.onSpamContainer
+        isSuspected -> style.semantic.onSuspectContainer
         isBusiness -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    val accentTint = when {
+        isSpam -> style.semantic.spamAccent
+        isSuspected -> style.semantic.suspectAccent
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     var showNoteDialog by remember { mutableStateOf(false) }
-    val style = LocalTrueWaveThemeStyle.current
-    val border = if (style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight) {
-        BorderStroke(1.dp, contentColor.copy(alpha = 0.28f))
-    } else null
+    val border = BorderStroke(
+        width = if (style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight) 1.dp else 0.85.dp,
+        color = when {
+            isSpam -> style.semantic.spamAccent.copy(alpha = 0.35f)
+            isSuspected -> style.semantic.suspectAccent.copy(alpha = 0.35f)
+            isBusiness -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        }
+    )
 
     Surface(
         shape = style.cardShape,
@@ -129,33 +140,29 @@ fun CallerProfileCard(
             // Spam Risk Gauge
             if (profile.spamScore > 0 || isSpam || isSuspected) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${profile.verdict.label} • Risk ${profile.spamScore}/10",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor
-                        )
-                        if (profile.spamReportsCount > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(
-                                text = "${profile.spamReportsCount} reports",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = contentColor.copy(alpha = 0.85f)
+                                text = "${profile.verdict.label} • Risk ${profile.spamScore}/10",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = accentTint
                             )
+                            if (profile.spamReportsCount > 0) {
+                                Text(
+                                    text = "${profile.spamReportsCount} reports",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = contentColor.copy(alpha = 0.8f)
+                                )
+                            }
                         }
-                    }
-                    LinearProgressIndicator(
-                        progress = { (profile.spamScore / 10f).coerceIn(0.06f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = contentColor,
-                        trackColor = contentColor.copy(alpha = 0.2f)
-                    )
+                        SpamRiskBar(
+                            score = profile.spamScore,
+                            barColor = accentTint,
+                            trackColor = contentColor.copy(alpha = 0.16f)
+                        )
                 }
             }
 
@@ -271,7 +278,8 @@ private fun ActionPill(
     Surface(
         onClick = onClick,
         shape = style.pillShape,
-        color = tint.copy(alpha = 0.12f),
+        color = tint.copy(alpha = 0.10f),
+        border = BorderStroke(0.75.dp, tint.copy(alpha = 0.18f)),
         modifier = modifier
     ) {
         Column(

@@ -15,7 +15,7 @@
 
   <p>
     <a href="https://github.com/SenseGamein1/TrueWave/releases/latest">
-      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.15_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.16_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
     </a>
   </p>
   <sub>Universal Signed APK • Android 7.0 – 15 • Zero Ads • Zero Trackers</sub>
@@ -87,7 +87,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 | :--- | :---: | :---: |
 | **Ads, Subscriptions & Upsells** | **Zero (100% Free & Open-Source)** | Heavy banners, video ads & paywalls |
 | **Post-Call Experience** | **Clean Android Notification Only** | Intrusive full-screen popups & ad banners |
-| **APK Size** | **~3.15 MB (R8 Minified)** | 60 MB – 140 MB+ |
+| **APK Size** | **~3.16 MB (R8 Minified)** | 60 MB – 140 MB+ |
 | **2GB RAM Phone Smoothness** | **Locked 60fps + Ultra-Lite Mode** | Background bloat & persistent services |
 | **Blur / Heavy Shaders** | **Zero (Pure Material You Tonal Surfaces)** | Laggy overdraw & battery drain |
 | **Privacy & Token Encryption** | **Local Room Cache + Android Keystore AES-256-GCM** | Uploads your entire phonebook |

@@ -1,8 +1,10 @@
 package com.truewave.callerid.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -29,6 +32,7 @@ import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 fun TrueWaveCard(
     modifier: Modifier = Modifier,
     containerColor: Color? = null,
+    borderColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -39,11 +43,12 @@ fun TrueWaveCard(
         SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
     }
     val border: BorderStroke? = when {
+        borderColor != null -> BorderStroke(1.dp, borderColor)
         style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight ->
             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         style.character == ThemeCharacter.NEO_MINIMAL ->
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-        else -> null
+        else -> BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
     val tonalElevation = if (style.ultraLite || style.surfaceStyle != SurfaceStyle.ELEVATED) 0.dp else 3.dp
     val shadowElevation = if (style.ultraLite || style.surfaceStyle != SurfaceStyle.ELEVATED) 0.dp else 2.dp
@@ -75,7 +80,35 @@ fun TrueWaveCard(
 }
 
 /**
- * Characterful avatar badge: shows colorful monogram initials for named callers
+ * Clean, smooth rounded spam-risk pill meter (avoids Material 3's default trailing stop dot).
+ */
+@Composable
+fun SpamRiskBar(
+    score: Int,
+    barColor: Color,
+    trackColor: Color = barColor.copy(alpha = 0.18f),
+    modifier: Modifier = Modifier
+) {
+    val fraction = (score.coerceIn(0, 10) / 10f).coerceAtLeast(0.08f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(50))
+            .background(trackColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(50))
+                .background(barColor)
+        )
+    }
+}
+
+/**
+ * Characterful avatar badge: shows monogram initials with subtle verified halo
  * or crisp semantic glyphs for Spam / Verified / Missed / Unknown callers.
  */
 @Composable
@@ -85,7 +118,7 @@ fun CallerAvatar(
     isVerified: Boolean,
     direction: CallDirection? = null,
     tint: Color,
-    size: Dp = 44.dp
+    size: Dp = 46.dp
 ) {
     val style = LocalTrueWaveThemeStyle.current
     val initials = extractInitials(displayName)
@@ -96,12 +129,17 @@ fun CallerAvatar(
         else -> CircleShape
     }
 
+    val haloBorder = when {
+        isSpam -> BorderStroke(1.25.dp, tint.copy(alpha = 0.45f))
+        isVerified -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        style.character == ThemeCharacter.NEO_MINIMAL -> BorderStroke(1.dp, tint.copy(alpha = 0.35f))
+        else -> null
+    }
+
     Surface(
         shape = avatarShape,
-        color = tint.copy(alpha = if (style.isBasicLightweight) 0.1f else 0.14f),
-        border = if (style.character == ThemeCharacter.NEO_MINIMAL) {
-            BorderStroke(1.dp, tint.copy(alpha = 0.35f))
-        } else null,
+        color = tint.copy(alpha = if (style.isBasicLightweight) 0.10f else 0.15f),
+        border = haloBorder,
         modifier = Modifier.size(size)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -124,7 +162,7 @@ fun CallerAvatar(
                     },
                     contentDescription = null,
                     tint = tint,
-                    modifier = Modifier.size(size * 0.5f)
+                    modifier = Modifier.size(size * 0.48f)
                 )
             }
         }

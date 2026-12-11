@@ -203,15 +203,22 @@ fun SettingsScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
                                     .background(preset.primarySeed)
                                     .then(
                                         if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                        else Modifier
+                                        else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(16.dp)
+                                        .clip(CircleShape)
+                                        .background(preset.tertiarySeed)
+                                )
                                 if (selected) {
                                     Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
                                 }
@@ -756,13 +763,14 @@ fun SettingsScreen(
 private fun ThemeLivePreviewCard(settings: TrueWaveSettings) {
     val style = LocalTrueWaveThemeStyle.current
     TrueWaveCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-            alpha = if (style.isBasicLightweight) 0.45f else 1f
+        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(
+            alpha = if (style.isBasicLightweight) 0.28f else 0.48f
         ),
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -771,28 +779,29 @@ private fun ThemeLivePreviewCard(settings: TrueWaveSettings) {
                 isSpam = false,
                 isVerified = true,
                 tint = MaterialTheme.colorScheme.primary,
-                size = 40.dp
+                size = 44.dp
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Live Preview • Zomato", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Zomato Order Delivery", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 }
                 Text(
-                    "${settings.themeCharacter.label} • ${settings.cornerPersonality.label}",
+                    "${settings.themeCharacter.label} • ${settings.cornerPersonality.label} • ${settings.surfaceStyle.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Surface(
                 shape = style.pillShape,
-                color = MaterialTheme.colorScheme.primaryContainer
+                color = MaterialTheme.colorScheme.primary
             ) {
                 Text(
-                    text = if (style.ultraLite) "60fps Lite" else "Material You",
+                    text = if (style.ultraLite) "60fps" else "Live",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             }
         }

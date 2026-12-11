@@ -451,7 +451,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun testPostCallNotification() {
+    fun testPostCallNotification(forceHeadsUp: Boolean = false) {
         viewModelScope.launch {
             val sample = lookupRepository.lookupFull("+918045678900")
             val summary = CallSessionSummary(
@@ -462,7 +462,7 @@ class MainViewModel @Inject constructor(
                 durationSeconds = 75L,
                 simSlot = 1
             )
-            postCallNotifier.showPostCallNotification(summary, sample, settings.value)
+            postCallNotifier.showPostCallNotification(summary, sample, settings.value, forceHeadsUp = forceHeadsUp)
             postStatus("Post-call notification posted")
         }
     }

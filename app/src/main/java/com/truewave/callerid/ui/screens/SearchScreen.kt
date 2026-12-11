@@ -104,70 +104,86 @@ fun SearchScreen(
             }
         }
 
-        // Search Input Bar + Country Picker + Numpad Toggle
+        // Unified Material You Search Dock
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            val style = LocalTrueWaveThemeStyle.current
+            TrueWaveCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                    alpha = if (style.isBasicLightweight) 0.5f else 1f
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Box {
-                    FilledTonalButton(
-                        onClick = { ccDropdownExpanded = true },
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)
-                    ) {
-                        Text(settings.defaultCountryCode, fontWeight = FontWeight.Bold)
-                    }
-                    DropdownMenu(
-                        expanded = ccDropdownExpanded,
-                        onDismissRequest = { ccDropdownExpanded = false }
-                    ) {
-                        countryCodes.forEach { (code, iso) ->
-                            DropdownMenuItem(
-                                text = { Text("$iso ($code)") },
-                                onClick = {
-                                    viewModel.updateSettings { it.copy(defaultCountryCode = code) }
-                                    ccDropdownExpanded = false
-                                }
-                            )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box {
+                        FilledTonalButton(
+                            onClick = { ccDropdownExpanded = true },
+                            shape = style.pillShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(settings.defaultCountryCode, fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(
+                            expanded = ccDropdownExpanded,
+                            onDismissRequest = { ccDropdownExpanded = false }
+                        ) {
+                            countryCodes.forEach { (code, iso) ->
+                                DropdownMenuItem(
+                                    text = { Text("$iso ($code)") },
+                                    onClick = {
+                                        viewModel.updateSettings { it.copy(defaultCountryCode = code) }
+                                        ccDropdownExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
-                }
 
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { viewModel.setSearchQuery(it) },
-                    placeholder = { Text("Enter phone number...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Phone,
-                        imeAction = ImeAction.Search
-                    ),
-                    keyboardActions = KeyboardActions(onSearch = { viewModel.performSearch() }),
-                    trailingIcon = {
-                        Row {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                                    Icon(Icons.Rounded.Clear, "Clear")
+                    TextField(
+                        value = query,
+                        onValueChange = { viewModel.setSearchQuery(it) },
+                        placeholder = { Text("Enter phone number...") },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Phone,
+                            imeAction = ImeAction.Search
+                        ),
+                        keyboardActions = KeyboardActions(onSearch = { viewModel.performSearch() }),
+                        trailingIcon = {
+                            Row {
+                                if (query.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                        Icon(Icons.Rounded.Clear, "Clear")
+                                    }
+                                }
+                                IconButton(onClick = { showNumpad = !showNumpad }) {
+                                    Icon(Icons.Rounded.Dialpad, "Quick Numpad")
                                 }
                             }
-                            IconButton(onClick = { showNumpad = !showNumpad }) {
-                                Icon(Icons.Rounded.Dialpad, "Quick Numpad")
-                            }
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
         item {
+            val style = LocalTrueWaveThemeStyle.current
             Button(
                 onClick = { viewModel.performSearch() },
                 enabled = query.isNotBlank() && !isSearching,
-                shape = RoundedCornerShape(20.dp),
+                shape = style.pillShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)

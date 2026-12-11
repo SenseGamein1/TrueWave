@@ -15,6 +15,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -189,33 +194,46 @@ class MainActivity : FragmentActivity() {
                         )
                     }
                 ) { innerPadding ->
+                    val isUltraLite = com.truewave.callerid.ui.theme.LocalUltraLiteMode.current
                     Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                        when (currentTab) {
-                            StartupTab.RECENTS -> RecentsScreen(
-                                viewModel = viewModel,
-                                settings = settings,
-                                permissionHealth = permissionHealth,
-                                onRequestCallLogPermission = requestRuntimePerms,
-                                onNavigateToProtection = { currentTab = StartupTab.PROTECTION }
-                            )
-                            StartupTab.SEARCH -> SearchScreen(
-                                viewModel = viewModel,
-                                settings = settings
-                            )
-                            StartupTab.PROTECTION -> ProtectionScreen(
-                                viewModel = viewModel,
-                                settings = settings
-                            )
-                            StartupTab.SETTINGS -> SettingsScreen(
-                                viewModel = viewModel,
-                                settings = settings,
-                                permissionHealth = permissionHealth,
-                                onRequestCallScreeningRole = requestScreeningRole,
-                                onRequestOverlayPermission = requestOverlay,
-                                onRequestRuntimePermissions = requestRuntimePerms,
-                                onRequestBatteryOptimization = requestBattery,
-                                onOpenAppInfo = openAppInfo
-                            )
+                        AnimatedContent(
+                            targetState = currentTab,
+                            transitionSpec = {
+                                if (isUltraLite) {
+                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                } else {
+                                    fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                                }
+                            },
+                            label = "tabTransition"
+                        ) { activeTab ->
+                            when (activeTab) {
+                                StartupTab.RECENTS -> RecentsScreen(
+                                    viewModel = viewModel,
+                                    settings = settings,
+                                    permissionHealth = permissionHealth,
+                                    onRequestCallLogPermission = requestRuntimePerms,
+                                    onNavigateToProtection = { currentTab = StartupTab.PROTECTION }
+                                )
+                                StartupTab.SEARCH -> SearchScreen(
+                                    viewModel = viewModel,
+                                    settings = settings
+                                )
+                                StartupTab.PROTECTION -> ProtectionScreen(
+                                    viewModel = viewModel,
+                                    settings = settings
+                                )
+                                StartupTab.SETTINGS -> SettingsScreen(
+                                    viewModel = viewModel,
+                                    settings = settings,
+                                    permissionHealth = permissionHealth,
+                                    onRequestCallScreeningRole = requestScreeningRole,
+                                    onRequestOverlayPermission = requestOverlay,
+                                    onRequestRuntimePermissions = requestRuntimePerms,
+                                    onRequestBatteryOptimization = requestBattery,
+                                    onOpenAppInfo = openAppInfo
+                                )
+                            }
                         }
                     }
                 }
@@ -291,7 +309,7 @@ class MainActivity : FragmentActivity() {
         }
         when (intent?.getStringExtra("showcase_action")) {
             "preview_overlay" -> viewModel.previewRingingOverlay()
-            "test_postcall" -> viewModel.testPostCallNotification()
+            "test_postcall" -> viewModel.testPostCallNotification(forceHeadsUp = true)
         }
         val number = intent?.getStringExtra(PostCallNotifier.EXTRA_OPEN_NOTE_NUMBER)
             ?: intent?.getStringExtra(PostCallNotifier.EXTRA_NUMBER)
@@ -344,17 +362,23 @@ private fun TrueWavePillBottomBar(
         Triple(StartupTab.PROTECTION, Icons.Rounded.Shield, "Shield"),
         Triple(StartupTab.SETTINGS, Icons.Rounded.Tune, "Settings")
     )
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 2.dp
-    ) {
-        items.forEach { (tab, icon, label) ->
-            NavigationBarItem(
-                selected = currentTab == tab,
-                onClick = { onSelect(tab) },
-                icon = { Icon(icon, label) },
-                label = { Text(label) }
-            )
+    Column {
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 0.dp
+        ) {
+            items.forEach { (tab, icon, label) ->
+                NavigationBarItem(
+                    selected = currentTab == tab,
+                    onClick = { onSelect(tab) },
+                    icon = { Icon(icon, label) },
+                    label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                )
+            }
         }
     }
 }

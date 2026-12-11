@@ -72,9 +72,16 @@ fun ProtectionScreen(
         // Master Shield Hero Card
         item {
             val active = settings.masterSpamShieldEnabled
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+            val style = LocalTrueWaveThemeStyle.current
+            val heroBg = if (active) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (style.isDark) 0.55f else 0.72f)
+            } else {
+                style.semantic.spamContainer
+            }
+            val heroTint = if (active) MaterialTheme.colorScheme.primary else style.semantic.spamAccent
+            TrueWaveCard(
+                containerColor = heroBg,
+                borderColor = heroTint.copy(alpha = 0.35f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -82,12 +89,21 @@ fun ProtectionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(
-                        imageVector = if (active) Icons.Rounded.VerifiedUser else Icons.Rounded.GppBad,
-                        contentDescription = null,
-                        modifier = Modifier.size(36.dp),
-                        tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer
-                    )
+                    Box(modifier = Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(color = heroTint.copy(alpha = 0.14f))
+                            drawCircle(
+                                color = heroTint.copy(alpha = 0.35f),
+                                style = Stroke(width = 1.5.dp.toPx())
+                            )
+                        }
+                        Icon(
+                            imageVector = if (active) Icons.Rounded.VerifiedUser else Icons.Rounded.GppBad,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = heroTint
+                        )
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (active) "Master Spam Shield Active" else "Spam Shield Paused",
@@ -100,7 +116,8 @@ fun ProtectionScreen(
                             } else {
                                 "Tap to resume real-time call screening"
                             },
-                            style = MaterialTheme.typography.bodySmall
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(
@@ -475,9 +492,9 @@ private fun CallInsightsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Pure Compose Canvas Ring Gauge for Cache Hit Rate
-                Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 8.dp.toPx()
+                        val stroke = 7.dp.toPx()
                         drawArc(
                             color = trackColor,
                             startAngle = 0f,
@@ -493,35 +510,50 @@ private fun CallInsightsCard(
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )
                     }
-                    Text("$cacheRate%", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$cacheRate%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Hit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         InsightStat("Screened", screened.toString())
                         InsightStat("Blocked", blocked.toString())
-                        InsightStat("Cache Hit", "$cacheRate%")
+                        InsightStat("Speed", "<5ms")
                     }
-                    // Pure Compose Canvas 7-day activity bars
+                    // Pure Compose Canvas 7-day rounded activity bars
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(32.dp)
+                            .height(34.dp)
                     ) {
                         val maxVal = (weeklyBars.maxOrNull() ?: 1).coerceAtLeast(1)
                         val count = weeklyBars.size
-                        val spacing = 8.dp.toPx()
-                        val barWidth = ((size.width - spacing * (count - 1)) / count).coerceAtLeast(4f)
+                        val spacing = 10.dp.toPx()
+                        val barWidth = ((size.width - spacing * (count - 1)) / count).coerceAtLeast(5f)
                         weeklyBars.forEachIndexed { idx, value ->
                             val ratio = value.toFloat() / maxVal.toFloat()
-                            val barH = (size.height * ratio).coerceAtLeast(4.dp.toPx())
+                            val barH = (size.height * ratio).coerceAtLeast(6.dp.toPx())
                             val x = idx * (barWidth + spacing)
+                            // Subtle track behind bar
+                            drawRoundRect(
+                                color = trackColor.copy(alpha = 0.5f),
+                                topLeft = Offset(x, 0f),
+                                size = Size(barWidth, size.height),
+                                cornerRadius = CornerRadius(12f, 12f)
+                            )
                             drawRoundRect(
                                 color = if (idx == count - 1) errorColor else primary,
                                 topLeft = Offset(x, size.height - barH),
                                 size = Size(barWidth, barH),
-                                cornerRadius = CornerRadius(6f, 6f)
+                                cornerRadius = CornerRadius(12f, 12f)
                             )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+                            Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

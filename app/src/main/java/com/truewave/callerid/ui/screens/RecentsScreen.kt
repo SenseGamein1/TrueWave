@@ -263,23 +263,30 @@ private fun RecentCallRow(
 
     val style = LocalTrueWaveThemeStyle.current
     val cardColor = when {
-        isSpam -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (style.isBasicLightweight) 0.55f else 0.75f)
-        isSuspected -> Color(0xFF3E2408).copy(alpha = 0.85f)
+        isSpam -> style.semantic.spamContainer
+        isSuspected -> style.semantic.suspectContainer
         style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight -> MaterialTheme.colorScheme.surface
         style.surfaceStyle == SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     val border = when {
+        isSpam -> BorderStroke(0.9.dp, style.semantic.spamAccent.copy(alpha = 0.35f))
+        isSuspected -> BorderStroke(0.9.dp, style.semantic.suspectAccent.copy(alpha = 0.35f))
         style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight ->
-            BorderStroke(1.dp, if (isSpam) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant)
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         style.character == ThemeCharacter.NEO_MINIMAL ->
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-        else -> null
+        else -> BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f))
     }
     val textColor = when {
-        isSpam -> MaterialTheme.colorScheme.onErrorContainer
-        isSuspected -> Color(0xFFFEF3C7)
+        isSpam -> style.semantic.onSpamContainer
+        isSuspected -> style.semantic.onSuspectContainer
         else -> MaterialTheme.colorScheme.onSurface
+    }
+    val badgeAccent = when {
+        isSpam -> style.semantic.spamAccent
+        isSuspected -> style.semantic.suspectAccent
+        else -> MaterialTheme.colorScheme.primary
     }
 
     val displayName = profile?.displayName?.takeIf { it.isNotBlank() }
@@ -361,23 +368,23 @@ private fun RecentCallRow(
                 if (profile != null && (isSpam || isSuspected || profile.tags.isNotEmpty() || profile.customNote.isNotBlank())) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (isSpam || isSuspected) {
-                            Surface(shape = RoundedCornerShape(8.dp), color = textColor.copy(alpha = 0.15f)) {
+                            Surface(shape = style.pillShape, color = badgeAccent.copy(alpha = 0.16f)) {
                                 Text(
                                     text = "Spam ${profile.spamScore}/10",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = textColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = badgeAccent,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }
                         profile.tags.firstOrNull()?.let { tag ->
-                            Surface(shape = RoundedCornerShape(8.dp), color = textColor.copy(alpha = 0.1f)) {
+                            Surface(shape = style.pillShape, color = textColor.copy(alpha = 0.10f)) {
                                 Text(
                                     text = tag,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = textColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = textColor.copy(alpha = 0.9f),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
                         }

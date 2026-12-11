@@ -7,6 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
@@ -64,7 +69,8 @@ class PostCallNotifier @Inject constructor(
     fun showPostCallNotification(
         summary: CallSessionSummary,
         profile: CallerProfile?,
-        settings: TrueWaveSettings
+        settings: TrueWaveSettings,
+        forceHeadsUp: Boolean = false
     ) {
         if (!settings.postCallNotificationEnabled) return
         if (!canPostNotifications()) return
@@ -94,16 +100,24 @@ class PostCallNotifier @Inject constructor(
             if (carrierRegion.isNotBlank()) add(carrierRegion)
         }
 
-        val channelId = when (settings.postCallImportance) {
+        val effectiveImportance = if (forceHeadsUp) NotificationImportanceMode.HEADS_UP else settings.postCallImportance
+        val channelId = when (effectiveImportance) {
             NotificationImportanceMode.SILENT -> CHANNEL_SILENT
             NotificationImportanceMode.DEFAULT -> CHANNEL_DEFAULT
             NotificationImportanceMode.HEADS_UP -> CHANNEL_HEADS_UP
         }
-        val priority = when (settings.postCallImportance) {
+        val priority = when (effectiveImportance) {
             NotificationImportanceMode.SILENT -> NotificationCompat.PRIORITY_LOW
             NotificationImportanceMode.DEFAULT -> NotificationCompat.PRIORITY_DEFAULT
             NotificationImportanceMode.HEADS_UP -> NotificationCompat.PRIORITY_HIGH
         }
+
+        val notifColor = when {
+            profile?.isBlocked == true || (profile?.spamScore ?: 0) >= settings.spamScoreThreshold -> Color.parseColor("#EF4444")
+            (profile?.spamScore ?: 0) >= 4 -> Color.parseColor("#F59E0B")
+            else -> Color.parseColor("#0EA5E9")
+        }
+        val largeBitmap = createAvatarBitmap(callerName, notifColor)
 
         val notifId = (summary.number.hashCode() xor summary.endedAtMs.toInt()).let {
             if (it == 0) 4001 else kotlin.math.abs(it)
@@ -122,13 +136,17 @@ class PostCallNotifier @Inject constructor(
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_tile_shield)
-            .setContentTitle("$callerName • $spamBadge")
+            .setLargeIcon(largeBitmap)
+            .setColor(notifColor)
+            .setSubText("Call Summary • $spamBadge")
+            .setContentTitle(callerName)
             .setContentText(metaParts.joinToString(" • "))
             .setStyle(NotificationCompat.BigTextStyle().bigText(metaParts.joinToString(" • ")))
             .setContentIntent(openAppPending)
             .setAutoCancel(true)
             .setPriority(priority)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
         if (settings.postCallAutoDismissMinutes > 0) {
             builder.setTimeoutAfter(settings.postCallAutoDismissMinutes * 60_000L)
@@ -260,6 +278,30 @@ class PostCallNotifier @Inject constructor(
             context,
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun createAvatarBitmap(name: String, bgColor: Int): Bitmap {
+        val sizePx = 128
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+        canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx / 2f, circlePaint)
+
+        val words = name.trim().split(Regex("\\s+")).filter { it.any { c -> c.isLetter() } }
+        val initials = when {
+            words.isEmpty() -> "TW"
+            words.size == 1 -> words[0].filter { it.isLetter() }.take(2).uppercase()
+            else -> "${words[0].first { it.isLetter() }.uppercaseChar()}${words[1].first { it.isLetter() }.uppercaseChar()}"
+        }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 48f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val yOffset = (canvas.height / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
+        canvas.drawText(initials, sizePx / 2f, yOffset, textPaint)
+        return bmp
     }
 
     private fun formatDuration(seconds: Long): String {
