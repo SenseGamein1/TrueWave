@@ -1,5 +1,7 @@
 package com.truewave.callerid.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -7,15 +9,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,6 +30,9 @@ import com.truewave.callerid.domain.model.*
 import com.truewave.callerid.ui.MainViewModel
 import com.truewave.callerid.ui.PermissionHealth
 import com.truewave.callerid.ui.RecentsFilter
+import com.truewave.callerid.ui.components.CallerAvatar
+import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -60,7 +69,8 @@ fun RecentsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Top Header + Batch Lookup
+        // Top Header + Signal Wave Character Motif + Batch Lookup
+        val style = LocalTrueWaveThemeStyle.current
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -68,21 +78,57 @@ fun RecentsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text(
-                    text = "TrueWave",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (settings.masterSpamShieldEnabled) "Spam Shield Active" else "Shield Paused",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (settings.masterSpamShieldEnabled) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!style.isBasicLightweight) {
+                    val waveColor = MaterialTheme.colorScheme.primary
+                    Surface(
+                        shape = style.pillShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val path = Path().apply {
+                                moveTo(0f, h * 0.55f)
+                                lineTo(w * 0.24f, h * 0.55f)
+                                lineTo(w * 0.40f, h * 0.18f)
+                                lineTo(w * 0.56f, h * 0.85f)
+                                lineTo(w * 0.72f, h * 0.32f)
+                                lineTo(w * 0.84f, h * 0.55f)
+                                lineTo(w, h * 0.55f)
+                            }
+                            drawPath(
+                                path = path,
+                                color = waveColor,
+                                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
                     }
-                )
+                }
+                Column {
+                    Text(
+                        text = "TrueWave",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = if (settings.masterSpamShieldEnabled) {
+                            "${style.character.label} • Shield On"
+                        } else {
+                            "Shield Paused"
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (settings.masterSpamShieldEnabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -215,10 +261,20 @@ private fun RecentCallRow(
     val isSuspected = !isSpam && (profile?.spamScore ?: 0) >= 4
     val isVerified = profile?.isVerified == true || profile?.isBusiness == true
 
+    val style = LocalTrueWaveThemeStyle.current
     val cardColor = when {
-        isSpam -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+        isSpam -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (style.isBasicLightweight) 0.55f else 0.75f)
         isSuspected -> Color(0xFF3E2408).copy(alpha = 0.85f)
+        style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight -> MaterialTheme.colorScheme.surface
+        style.surfaceStyle == SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val border = when {
+        style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight ->
+            BorderStroke(1.dp, if (isSpam) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant)
+        style.character == ThemeCharacter.NEO_MINIMAL ->
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+        else -> null
     }
     val textColor = when {
         isSpam -> MaterialTheme.colorScheme.onErrorContainer
@@ -238,8 +294,9 @@ private fun RecentCallRow(
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = style.cardShape,
         color = cardColor,
+        border = border,
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onBlockClick)
@@ -249,26 +306,14 @@ private fun RecentCallRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = textColor.copy(alpha = 0.12f),
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = when {
-                            isSpam -> Icons.Rounded.GppBad
-                            isVerified -> Icons.Rounded.Verified
-                            item.direction == CallDirection.MISSED -> Icons.Rounded.CallMissed
-                            item.direction == CallDirection.OUTGOING -> Icons.Rounded.CallMade
-                            else -> Icons.Rounded.CallReceived
-                        },
-                        contentDescription = null,
-                        tint = textColor,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
+            CallerAvatar(
+                displayName = displayName,
+                isSpam = isSpam,
+                isVerified = isVerified,
+                direction = item.direction,
+                tint = textColor,
+                size = 44.dp
+            )
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -351,7 +396,7 @@ private fun RecentCallRow(
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(onClick = onWhatsAppClick, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Rounded.Chat, "WhatsApp", tint = textColor.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = textColor.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
                     }
                     IconButton(onClick = onCallClick, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Rounded.Call, "Call", tint = textColor, modifier = Modifier.size(18.dp))

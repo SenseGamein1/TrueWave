@@ -15,7 +15,7 @@
 
   <p>
     <a href="https://github.com/SenseGamein1/TrueWave/releases/latest">
-      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.13_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.15_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
     </a>
   </p>
   <sub>Universal Signed APK • Android 7.0 – 15 • Zero Ads • Zero Trackers</sub>
@@ -25,7 +25,7 @@
 
 ## Install in 30 Seconds
 
-1. **Download the APK:** Tap the blue **Download Latest APK** button above (or visit [Releases](https://github.com/SenseGamein1/TrueWave/releases/latest)) and download `TrueWave-v1.0.0-universal.apk`.
+1. **Download the APK:** Tap the blue **Download Latest APK** button above (or visit [Releases](https://github.com/SenseGamein1/TrueWave/releases/latest)) and download the latest `TrueWave-v*-universal.apk`.
 2. **Tap to Install:** Open the downloaded `.apk` file in your browser or file manager and tap **Install** (enable *Install unknown apps* if prompted).
 3. **3-Tap In-App Setup:** Open **TrueWave** and complete the quick onboarding checklist:
    - **Call Screening Role** (lets Android block spam silently before your phone rings)
@@ -87,7 +87,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 | :--- | :---: | :---: |
 | **Ads, Subscriptions & Upsells** | **Zero (100% Free & Open-Source)** | Heavy banners, video ads & paywalls |
 | **Post-Call Experience** | **Clean Android Notification Only** | Intrusive full-screen popups & ad banners |
-| **APK Size** | **~3.13 MB (R8 Minified)** | 60 MB – 140 MB+ |
+| **APK Size** | **~3.15 MB (R8 Minified)** | 60 MB – 140 MB+ |
 | **2GB RAM Phone Smoothness** | **Locked 60fps + Ultra-Lite Mode** | Background bloat & persistent services |
 | **Blur / Heavy Shaders** | **Zero (Pure Material You Tonal Surfaces)** | Laggy overdraw & battery drain |
 | **Privacy & Token Encryption** | **Local Room Cache + Android Keystore AES-256-GCM** | Uploads your entire phonebook |
@@ -99,7 +99,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 - **Pre-Call Ringing Overlay Only:** Material You card pops *only* while ringing (plus optional outgoing toggle), never stalls incoming rings, and dismisses the instant the call ends.
 - **Notification-Only Post-Call Summary:** Shows Caller Name, Direction & Duration, Spam Status, Carrier/Region, and up to **3 customizable action buttons**.
 - **Brutal Offline & Online Spam Shield:** Built-in Indian TRAI `+91140*` promotional auto-blocker (while tagging `+91160*` banking/service numbers), Neighbor Spoofing detector, Quiet Hours, Strict Focus Mode, VIP Allowlist, and Exact/Prefix/Contains/Wildcard/Regex rules.
-- **Material 3 Expressive Engine:** Android 12+ Dynamic Monet, **20 curated preset palettes**, Pure Black AMOLED, Custom HSL Accent Picker, List Density, Font Scale, and **Ultra-Lite Mode**.
+- **Theme Studio & Basic Lightweight Mode:** Switch in 1 tap between **Basic Lightweight** (flat crisp hairline borders, zero overdraw), **Expressive**, **Neo-Minimal**, and **TrueWave Signature** — with **Card Shape** (`Crisp`, `Balanced`, `Expressive`, `Soft Pill`), **Surface Style** (`Tonal Fill`, `Crisp Outline`, `Soft Elevated`), caller **Monogram Avatars**, full **HSL Accent** sliders, **20 preset palettes**, Dynamic Monet, Pure Black AMOLED, and a **Live Preview Card**.
 - **Zero-Bloat Extras:** Jetpack Glance Home Widget, Android Quick Settings Tile, Biometric/PIN App Lock, Full JSON & Community CSV Backup/Import, and On-Demand GitHub Release Update Checker.
 
 <details>

@@ -5,10 +5,8 @@ import com.truewave.callerid.data.local.BlockRuleEntity
 import com.truewave.callerid.data.local.CallerCacheEntity
 import com.truewave.callerid.data.local.CustomTagEntity
 import com.truewave.callerid.data.settings.TrueWaveSettings
-import com.truewave.callerid.domain.model.CacheTtlOption
-import com.truewave.callerid.domain.model.RuleAction
-import com.truewave.callerid.domain.model.RuleMatchType
-import com.truewave.callerid.domain.model.ThemeMode
+import com.truewave.callerid.domain.model.*
+import com.truewave.callerid.ui.theme.TrueWavePalettes
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -31,6 +29,10 @@ class BackupRoundTripTest {
             settings = TrueWaveSettings(
                 paletteId = "crimson",
                 themeMode = ThemeMode.AMOLED,
+                themeCharacter = ThemeCharacter.BASIC_LIGHTWEIGHT,
+                cornerPersonality = CornerPersonality.CRISP,
+                surfaceStyle = SurfaceStyle.OUTLINED,
+                showMonogramAvatars = false,
                 ultraLiteMode = true,
                 spamScoreThreshold = 7,
                 cacheTtl = CacheTtlOption.DAYS_90
@@ -51,6 +53,10 @@ class BackupRoundTripTest {
 
         assertEquals("crimson", decoded.settings.paletteId)
         assertEquals(ThemeMode.AMOLED, decoded.settings.themeMode)
+        assertEquals(ThemeCharacter.BASIC_LIGHTWEIGHT, decoded.settings.themeCharacter)
+        assertEquals(CornerPersonality.CRISP, decoded.settings.cornerPersonality)
+        assertEquals(SurfaceStyle.OUTLINED, decoded.settings.surfaceStyle)
+        assertFalse(decoded.settings.showMonogramAvatars)
         assertTrue(decoded.settings.ultraLiteMode)
         assertEquals(7, decoded.settings.spamScoreThreshold)
         assertEquals(1, decoded.customTags.size)
@@ -66,5 +72,12 @@ class BackupRoundTripTest {
         assertEquals(7L * 24 * 60 * 60 * 1000, CacheTtlOption.DAYS_7.millis)
         assertEquals(30L * 24 * 60 * 60 * 1000, CacheTtlOption.DAYS_30.millis)
         assertEquals(Long.MAX_VALUE, CacheTtlOption.FOREVER.millis)
+    }
+
+    @Test
+    fun `palette engine provides 20 presets and valid HSL colors`() {
+        assertEquals(20, TrueWavePalettes.all.size)
+        val color = TrueWavePalettes.hslToColor(205f, 0.8f, 0.5f)
+        assertTrue(color.red in 0f..1f && color.green in 0f..1f && color.blue in 0f..1f)
     }
 }

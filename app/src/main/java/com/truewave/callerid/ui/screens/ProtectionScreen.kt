@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,6 +27,8 @@ import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.RuleAction
 import com.truewave.callerid.domain.model.RuleMatchType
 import com.truewave.callerid.ui.MainViewModel
+import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -133,11 +136,7 @@ fun ProtectionScreen(
         when (selectedSection) {
             0 -> {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ShieldToggleRow(
                                 title = "Auto-Reject Top Spammers",
@@ -246,17 +245,13 @@ fun ProtectionScreen(
 
                 if (rules.isEmpty()) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.Rounded.Rule, null, modifier = Modifier.size(34.dp))
+                                Icon(Icons.AutoMirrored.Rounded.Rule, null, modifier = Modifier.size(34.dp))
                                 Text("No Custom Rules Yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     "Create Exact, Prefix, Contains, Wildcard (*), or Regex rules for spam blocking or VIP allowlisting.",
@@ -463,11 +458,7 @@ private fun CallInsightsCard(
     val errorColor = MaterialTheme.colorScheme.error
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -28,6 +28,9 @@ import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
 import com.truewave.callerid.ui.MainViewModel
 import com.truewave.callerid.ui.PermissionHealth
+import com.truewave.callerid.ui.components.CallerAvatar
+import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.ui.theme.TrueWavePalettes
 import kotlin.math.roundToInt
 
@@ -75,9 +78,91 @@ fun SettingsScreen(
             )
         }
 
-        // 1. Appearance & Material You Theme
+        // 1. Appearance, Character & Lightweight Theme Studio
         item {
-            SettingsCard(title = "Appearance & Material You") {
+            SettingsCard(title = "Appearance & Theme Studio") {
+                // Live Mini Preview Card
+                ThemeLivePreviewCard(settings = settings)
+
+                Text("Style & Character Preset", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ThemeCharacter.entries.forEach { character ->
+                        FilterChip(
+                            selected = settings.themeCharacter == character,
+                            onClick = {
+                                viewModel.updateSettings { cur ->
+                                    when (character) {
+                                        ThemeCharacter.BASIC_LIGHTWEIGHT -> cur.copy(
+                                            themeCharacter = character,
+                                            cornerPersonality = CornerPersonality.CRISP,
+                                            surfaceStyle = SurfaceStyle.OUTLINED,
+                                            ultraLiteMode = true,
+                                            dynamicMonet = false,
+                                            useCustomAccent = false,
+                                            paletteId = "slate"
+                                        )
+                                        ThemeCharacter.EXPRESSIVE -> cur.copy(
+                                            themeCharacter = character,
+                                            cornerPersonality = CornerPersonality.EXPRESSIVE,
+                                            surfaceStyle = SurfaceStyle.TONAL,
+                                            ultraLiteMode = false
+                                        )
+                                        ThemeCharacter.NEO_MINIMAL -> cur.copy(
+                                            themeCharacter = character,
+                                            cornerPersonality = CornerPersonality.BALANCED,
+                                            surfaceStyle = SurfaceStyle.OUTLINED,
+                                            ultraLiteMode = false
+                                        )
+                                        ThemeCharacter.SIGNATURE -> cur.copy(
+                                            themeCharacter = character,
+                                            cornerPersonality = CornerPersonality.EXPRESSIVE,
+                                            surfaceStyle = SurfaceStyle.TONAL,
+                                            ultraLiteMode = false
+                                        )
+                                    }
+                                }
+                            },
+                            label = { Text(character.label) }
+                        )
+                    }
+                }
+                Text(
+                    text = settings.themeCharacter.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text("Card Shape", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CornerPersonality.entries.forEach { corner ->
+                        FilterChip(
+                            selected = settings.cornerPersonality == corner,
+                            onClick = { viewModel.updateSettings { it.copy(cornerPersonality = corner) } },
+                            label = { Text(corner.label) }
+                        )
+                    }
+                }
+
+                Text("Surface Style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SurfaceStyle.entries.forEach { surface ->
+                        FilterChip(
+                            selected = settings.surfaceStyle == surface,
+                            onClick = { viewModel.updateSettings { it.copy(surfaceStyle = surface) } },
+                            label = { Text(surface.label) }
+                        )
+                    }
+                }
+
                 SettingSwitch("Dynamic Monet Colors (Android 12+)", "Adapt palette to your wallpaper", settings.dynamicMonet) { v ->
                     viewModel.updateSettings { it.copy(dynamicMonet = v, useCustomAccent = false) }
                 }
@@ -140,7 +225,7 @@ fun SettingsScreen(
                     }
                 }
 
-                SettingSwitch("Custom HSL Accent Color", "Override preset with custom hue", settings.useCustomAccent) { v ->
+                SettingSwitch("Custom HSL Accent Color", "Craft any accent with Hue, Saturation & Lightness", settings.useCustomAccent) { v ->
                     viewModel.updateSettings { it.copy(useCustomAccent = v) }
                 }
                 if (settings.useCustomAccent) {
@@ -156,13 +241,30 @@ fun SettingsScreen(
                                 .clip(CircleShape)
                                 .background(previewColor)
                         )
-                        Text("Hue ${settings.customAccentHue.roundToInt()}°", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            "H ${settings.customAccentHue.roundToInt()}° • S ${(settings.customAccentSaturation * 100).roundToInt()}% • L ${(settings.customAccentLightness * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                     Slider(
                         value = settings.customAccentHue,
                         onValueChange = { h -> viewModel.updateSettings { it.copy(customAccentHue = h) } },
                         valueRange = 0f..360f
                     )
+                    Slider(
+                        value = settings.customAccentSaturation,
+                        onValueChange = { s -> viewModel.updateSettings { it.copy(customAccentSaturation = s) } },
+                        valueRange = 0.15f..1f
+                    )
+                    Slider(
+                        value = settings.customAccentLightness,
+                        onValueChange = { l -> viewModel.updateSettings { it.copy(customAccentLightness = l) } },
+                        valueRange = 0.25f..0.72f
+                    )
+                }
+
+                SettingSwitch("Caller Initials Monograms", "Show initials badge for named callers", settings.showMonogramAvatars) { v ->
+                    viewModel.updateSettings { it.copy(showMonogramAvatars = v) }
                 }
 
                 SettingSwitch("Ultra-Lite Mode (2GB RAM)", "Disable extra shadows & animations for locked 60fps", settings.ultraLiteMode) { v ->
@@ -651,15 +753,58 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun ThemeLivePreviewCard(settings: TrueWaveSettings) {
+    val style = LocalTrueWaveThemeStyle.current
+    TrueWaveCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+            alpha = if (style.isBasicLightweight) 0.45f else 1f
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CallerAvatar(
+                displayName = "Zomato Dispatch",
+                isSpam = false,
+                isVerified = true,
+                tint = MaterialTheme.colorScheme.primary,
+                size = 40.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Live Preview • Zomato", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Rounded.Verified, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                }
+                Text(
+                    "${settings.themeCharacter.label} • ${settings.cornerPersonality.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(
+                shape = style.pillShape,
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    text = if (style.ultraLite) "60fps Lite" else "Material You",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsCard(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

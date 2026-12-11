@@ -33,6 +33,10 @@ class SettingsRepository @Inject constructor(
         val CUSTOM_SAT = floatPreferencesKey("custom_sat")
         val CUSTOM_LIGHT = floatPreferencesKey("custom_light")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_CHARACTER = stringPreferencesKey("theme_character")
+        val CORNER_PERSONALITY = stringPreferencesKey("corner_personality")
+        val SURFACE_STYLE = stringPreferencesKey("surface_style")
+        val SHOW_MONOGRAMS = booleanPreferencesKey("show_monograms")
         val ULTRA_LITE = booleanPreferencesKey("ultra_lite")
         val LIST_DENSITY = stringPreferencesKey("list_density")
         val FONT_SCALE = floatPreferencesKey("font_scale")
@@ -140,6 +144,10 @@ class SettingsRepository @Inject constructor(
             customAccentSaturation = p[Keys.CUSTOM_SAT] ?: 0.78f,
             customAccentLightness = p[Keys.CUSTOM_LIGHT] ?: 0.45f,
             themeMode = enumOrDefault(p[Keys.THEME_MODE], ThemeMode.SYSTEM),
+            themeCharacter = enumOrDefault(p[Keys.THEME_CHARACTER], ThemeCharacter.SIGNATURE),
+            cornerPersonality = enumOrDefault(p[Keys.CORNER_PERSONALITY], CornerPersonality.EXPRESSIVE),
+            surfaceStyle = enumOrDefault(p[Keys.SURFACE_STYLE], SurfaceStyle.TONAL),
+            showMonogramAvatars = p[Keys.SHOW_MONOGRAMS] ?: true,
             ultraLiteMode = p[Keys.ULTRA_LITE] ?: false,
             listDensity = enumOrDefault(p[Keys.LIST_DENSITY], ListDensity.COMFORTABLE),
             fontScale = p[Keys.FONT_SCALE] ?: 1.0f,
@@ -212,6 +220,10 @@ class SettingsRepository @Inject constructor(
         p[Keys.CUSTOM_SAT] = next.customAccentSaturation
         p[Keys.CUSTOM_LIGHT] = next.customAccentLightness
         p[Keys.THEME_MODE] = next.themeMode.name
+        p[Keys.THEME_CHARACTER] = next.themeCharacter.name
+        p[Keys.CORNER_PERSONALITY] = next.cornerPersonality.name
+        p[Keys.SURFACE_STYLE] = next.surfaceStyle.name
+        p[Keys.SHOW_MONOGRAMS] = next.showMonogramAvatars
         p[Keys.ULTRA_LITE] = next.ultraLiteMode
         p[Keys.LIST_DENSITY] = next.listDensity.name
         p[Keys.FONT_SCALE] = next.fontScale

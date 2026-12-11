@@ -8,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.ui.MainViewModel
 import com.truewave.callerid.ui.components.CallerProfileCard
+import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
 
 @Composable
@@ -221,11 +225,7 @@ fun SearchScreen(
         // Quick Demo Shortcuts when Demo Mode is enabled and no active result
         if (result == null && settings.demoModeEnabled) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Try Demo Numbers", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         val demos = listOf(
@@ -247,7 +247,7 @@ fun SearchScreen(
                                     Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                     Text(num, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Icon(Icons.Rounded.ArrowForward, null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -270,10 +270,8 @@ fun SearchScreen(
                 }
             }
             items(history, key = { it.normalizedNumber }) { entry ->
-                Surface(
+                TrueWaveCard(
                     onClick = { viewModel.performSearch(entry.normalizedNumber) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -350,10 +348,10 @@ private fun QuickNumpad(
                 }
                 FilledTonalButton(
                     onClick = onBackspace,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = LocalTrueWaveThemeStyle.current.pillShape,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Backspace, "Backspace")
+                    Icon(Icons.AutoMirrored.Rounded.Backspace, "Backspace")
                 }
             }
         }

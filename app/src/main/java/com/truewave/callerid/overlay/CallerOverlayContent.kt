@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.ui.theme.TrueWaveTheme
 import com.truewave.callerid.util.PhoneNormalizer
 import kotlin.math.abs
@@ -134,12 +136,13 @@ fun CallerOverlayContent(
                 return@Box
             }
 
+            val style = LocalTrueWaveThemeStyle.current
             Surface(
                 onClick = { if (settings.overlayTapToDismiss) onDismiss() },
-                shape = RoundedCornerShape(26.dp),
+                shape = style.cardShape,
                 color = containerColor,
-                tonalElevation = if (settings.ultraLiteMode) 0.dp else 6.dp,
-                shadowElevation = if (settings.ultraLiteMode) 2.dp else 8.dp,
+                tonalElevation = if (style.ultraLite) 0.dp else 6.dp,
+                shadowElevation = if (style.ultraLite) 0.dp else 8.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -364,7 +367,7 @@ fun CallerOverlayContent(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.height(32.dp)
                             ) {
-                                Icon(Icons.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
+                                Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Silence", style = MaterialTheme.typography.labelMedium)
                             }

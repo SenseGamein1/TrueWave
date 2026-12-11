@@ -6,13 +6,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
+import com.truewave.callerid.domain.model.CornerPersonality
+import com.truewave.callerid.domain.model.SurfaceStyle
+import com.truewave.callerid.domain.model.ThemeCharacter
 import com.truewave.callerid.domain.model.ThemeMode
 import kotlin.math.abs
 
@@ -23,6 +28,24 @@ data class MaterialPalettePreset(
     val secondarySeed: Color,
     val tertiarySeed: Color
 )
+
+@Immutable
+data class TrueWaveThemeStyle(
+    val character: ThemeCharacter = ThemeCharacter.SIGNATURE,
+    val cornerPersonality: CornerPersonality = CornerPersonality.EXPRESSIVE,
+    val surfaceStyle: SurfaceStyle = SurfaceStyle.TONAL,
+    val ultraLite: Boolean = false,
+    val showMonograms: Boolean = true
+) {
+    val cardCornerDp: Dp get() = cornerPersonality.cardDp.dp
+    val pillCornerDp: Dp get() = cornerPersonality.pillDp.dp
+    val cardShape: RoundedCornerShape get() = RoundedCornerShape(cardCornerDp)
+    val pillShape: RoundedCornerShape get() = RoundedCornerShape(pillCornerDp)
+    val isBasicLightweight: Boolean get() = character == ThemeCharacter.BASIC_LIGHTWEIGHT
+}
+
+val LocalTrueWaveThemeStyle = staticCompositionLocalOf { TrueWaveThemeStyle() }
+val LocalUltraLiteMode = staticCompositionLocalOf { false }
 
 /**
  * 20 curated Material You preset palettes so Android 7-11 phones look just as expressive as Android 12+ Monet.
@@ -71,35 +94,46 @@ object TrueWavePalettes {
             blue = (b1 + m).coerceIn(0f, 1f)
         )
     }
+
+    fun shapesFor(personality: CornerPersonality): Shapes = Shapes(
+        extraSmall = RoundedCornerShape((personality.pillDp * 0.5f).dp),
+        small = RoundedCornerShape(personality.pillDp.dp),
+        medium = RoundedCornerShape(personality.cardDp.dp),
+        large = RoundedCornerShape(personality.cardDp.dp),
+        extraLarge = RoundedCornerShape((personality.cardDp + 4).dp)
+    )
 }
-
-val TrueWaveShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp)
-)
-
-val LocalUltraLiteMode = staticCompositionLocalOf { false }
 
 private fun buildTonalScheme(
     seedPrimary: Color,
     seedSecondary: Color,
     seedTertiary: Color,
     dark: Boolean,
-    amoled: Boolean
+    amoled: Boolean,
+    basicLightweight: Boolean
 ): ColorScheme {
     return if (dark) {
-        val bg = if (amoled) Color(0xFF000000) else Color(0xFF0D1117)
-        val surf = if (amoled) Color(0xFF000000) else Color(0xFF11161D)
-        val containerLow = if (amoled) Color(0xFF0A0C10) else Color(0xFF171C24)
-        val container = if (amoled) Color(0xFF11141B) else Color(0xFF1D232D)
+        val bg = when {
+            amoled -> Color(0xFF000000)
+            basicLightweight -> Color(0xFF101214)
+            else -> Color(0xFF0D1117)
+        }
+        val surf = if (amoled) Color(0xFF000000) else bg
+        val containerLow = when {
+            amoled -> Color(0xFF0A0C10)
+            basicLightweight -> Color(0xFF16191D)
+            else -> Color(0xFF171C24)
+        }
+        val container = when {
+            amoled -> Color(0xFF11141B)
+            basicLightweight -> Color(0xFF1C2026)
+            else -> Color(0xFF1D232D)
+        }
         val containerHigh = if (amoled) Color(0xFF181C24) else Color(0xFF252C38)
         darkColorScheme(
             primary = seedPrimary.copy(alpha = 1f),
             onPrimary = Color(0xFF04131E),
-            primaryContainer = seedPrimary.copy(alpha = 0.24f),
+            primaryContainer = seedPrimary.copy(alpha = if (basicLightweight) 0.16f else 0.24f),
             onPrimaryContainer = Color(0xFFE2F2FF),
             secondary = seedSecondary,
             onSecondary = Color(0xFF061621),
@@ -121,17 +155,20 @@ private fun buildTonalScheme(
             surfaceContainerHigh = containerHigh,
             surfaceContainerHighest = Color(0xFF2C3442),
             outline = Color(0xFF3C4657),
-            outlineVariant = Color(0xFF252C38),
+            outlineVariant = Color(0xFF28303D),
             error = Color(0xFFF87171),
             onError = Color(0xFF2B0505),
             errorContainer = Color(0xFF5C1515),
             onErrorContainer = Color(0xFFFEE2E2)
         )
     } else {
+        val bg = if (basicLightweight) Color(0xFFFAFAFC) else Color(0xFFF6F8FC)
+        val containerLow = if (basicLightweight) Color(0xFFFFFFFF) else Color(0xFFF0F4FA)
+        val container = if (basicLightweight) Color(0xFFF3F5F8) else Color(0xFFE9EFF7)
         lightColorScheme(
             primary = seedPrimary,
             onPrimary = Color.White,
-            primaryContainer = seedPrimary.copy(alpha = 0.14f),
+            primaryContainer = seedPrimary.copy(alpha = if (basicLightweight) 0.11f else 0.15f),
             onPrimaryContainer = Color(0xFF0B1F33),
             secondary = seedSecondary,
             onSecondary = Color.White,
@@ -141,19 +178,19 @@ private fun buildTonalScheme(
             onTertiary = Color.White,
             tertiaryContainer = seedTertiary.copy(alpha = 0.15f),
             onTertiaryContainer = Color(0xFF052925),
-            background = Color(0xFFF6F8FC),
+            background = bg,
             onBackground = Color(0xFF111827),
-            surface = Color(0xFFF6F8FC),
+            surface = bg,
             onSurface = Color(0xFF111827),
-            surfaceVariant = Color(0xFFE8EEF5),
+            surfaceVariant = container,
             onSurfaceVariant = Color(0xFF475569),
             surfaceContainerLowest = Color.White,
-            surfaceContainerLow = Color(0xFFF0F4FA),
-            surfaceContainer = Color(0xFFE9EFF7),
+            surfaceContainerLow = containerLow,
+            surfaceContainer = container,
             surfaceContainerHigh = Color(0xFFE1E8F2),
             surfaceContainerHighest = Color(0xFFD7E0EC),
             outline = Color(0xFF94A3B8),
-            outlineVariant = Color(0xFFCBD5E1),
+            outlineVariant = Color(0xFFD5DEE9),
             error = Color(0xFFDC2626),
             onError = Color.White,
             errorContainer = Color(0xFFFEE2E2),
@@ -174,6 +211,7 @@ fun TrueWaveTheme(
         ThemeMode.DARK, ThemeMode.AMOLED -> true
     }
     val isAmoled = settings.themeMode == ThemeMode.AMOLED
+    val isBasic = settings.themeCharacter == ThemeCharacter.BASIC_LIGHTWEIGHT
     val context = LocalContext.current
 
     val colorScheme = when {
@@ -183,7 +221,7 @@ fun TrueWaveTheme(
                 settings.customAccentSaturation,
                 settings.customAccentLightness
             )
-            buildTonalScheme(custom, custom.copy(alpha = 0.85f), Color(0xFF14B8A6), isDark, isAmoled)
+            buildTonalScheme(custom, custom.copy(alpha = 0.85f), Color(0xFF14B8A6), isDark, isAmoled, isBasic)
         }
         settings.dynamicMonet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val dynamic = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -205,10 +243,19 @@ fun TrueWaveTheme(
                 seedSecondary = preset.secondarySeed,
                 seedTertiary = preset.tertiarySeed,
                 dark = isDark,
-                amoled = isAmoled
+                amoled = isAmoled,
+                basicLightweight = isBasic
             )
         }
     }
+
+    val themeStyle = TrueWaveThemeStyle(
+        character = settings.themeCharacter,
+        cornerPersonality = settings.cornerPersonality,
+        surfaceStyle = settings.surfaceStyle,
+        ultraLite = settings.ultraLiteMode || isBasic,
+        showMonograms = settings.showMonogramAvatars
+    )
 
     val currentDensity = LocalDensity.current
     val scaledDensity = Density(
@@ -217,12 +264,13 @@ fun TrueWaveTheme(
     )
 
     CompositionLocalProvider(
-        LocalUltraLiteMode provides settings.ultraLiteMode,
+        LocalTrueWaveThemeStyle provides themeStyle,
+        LocalUltraLiteMode provides themeStyle.ultraLite,
         LocalDensity provides scaledDensity
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            shapes = TrueWaveShapes,
+            shapes = TrueWavePalettes.shapesFor(settings.cornerPersonality),
             content = content
         )
     }

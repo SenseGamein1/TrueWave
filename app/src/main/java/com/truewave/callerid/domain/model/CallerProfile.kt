@@ -163,6 +163,26 @@ enum class ThemeMode(val label: String) {
     AMOLED("Pure Black AMOLED")
 }
 
+enum class ThemeCharacter(val label: String, val subtitle: String) {
+    BASIC_LIGHTWEIGHT("Basic Lightweight", "Flat, crisp borders, zero clutter"),
+    EXPRESSIVE("Expressive", "Soft tonal Material You layers"),
+    NEO_MINIMAL("Neo-Minimal", "Crisp hairline borders & bold contrast"),
+    SIGNATURE("TrueWave", "Coastal accent wave & rich badges")
+}
+
+enum class CornerPersonality(val label: String, val cardDp: Int, val pillDp: Int) {
+    CRISP("Crisp", 10, 8),
+    BALANCED("Balanced", 18, 14),
+    EXPRESSIVE("Expressive", 26, 18),
+    PILL("Soft Pill", 30, 24)
+}
+
+enum class SurfaceStyle(val label: String) {
+    TONAL("Tonal Fill"),
+    OUTLINED("Crisp Outline"),
+    ELEVATED("Soft Elevated")
+}
+
 enum class ListDensity(val label: String, val verticalPaddingDp: Int) {
     COMPACT("Compact", 8),
     COMFORTABLE("Comfortable", 12),

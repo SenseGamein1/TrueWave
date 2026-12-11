@@ -1,9 +1,11 @@
 package com.truewave.callerid.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.domain.model.*
+import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
 
 @Composable
@@ -53,10 +56,15 @@ fun CallerProfileCard(
     }
 
     var showNoteDialog by remember { mutableStateOf(false) }
+    val style = LocalTrueWaveThemeStyle.current
+    val border = if (style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight) {
+        BorderStroke(1.dp, contentColor.copy(alpha = 0.28f))
+    } else null
 
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = style.cardShape,
         color = containerColor,
+        border = border,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -67,26 +75,13 @@ fun CallerProfileCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = contentColor.copy(alpha = 0.14f),
-                    modifier = Modifier.size(52.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = when {
-                                profile.isBlocked -> Icons.Rounded.Block
-                                isSpam -> Icons.Rounded.GppBad
-                                isBusiness -> Icons.Rounded.Verified
-                                profile.isVip -> Icons.Rounded.Star
-                                else -> Icons.Rounded.Person
-                            },
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
+                CallerAvatar(
+                    displayName = profile.displayName,
+                    isSpam = isSpam,
+                    isVerified = isBusiness,
+                    tint = contentColor,
+                    size = 52.dp
+                )
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -184,8 +179,8 @@ fun CallerProfileCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ActionPill(Icons.Rounded.Call, "Call", onCall, contentColor, Modifier.weight(1f))
-                ActionPill(Icons.Rounded.Chat, "WhatsApp", onWhatsApp, contentColor, Modifier.weight(1f))
-                ActionPill(Icons.Rounded.Send, "Telegram", onTelegram, contentColor, Modifier.weight(1f))
+                ActionPill(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", onWhatsApp, contentColor, Modifier.weight(1f))
+                ActionPill(Icons.AutoMirrored.Rounded.Send, "Telegram", onTelegram, contentColor, Modifier.weight(1f))
                 ActionPill(Icons.Rounded.Sms, "SMS", onSms, contentColor, Modifier.weight(1f))
             }
 
@@ -272,9 +267,10 @@ private fun ActionPill(
     tint: Color,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalTrueWaveThemeStyle.current
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = style.pillShape,
         color = tint.copy(alpha = 0.12f),
         modifier = modifier
     ) {
