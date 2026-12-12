@@ -75,8 +75,8 @@ class BackupRoundTripTest {
     }
 
     @Test
-    fun `palette engine provides 24 presets and valid HSL colors`() {
-        assertEquals(24, TrueWavePalettes.all.size)
+    fun `palette engine provides 25 presets and valid HSL colors`() {
+        assertEquals(25, TrueWavePalettes.all.size)
         val color = TrueWavePalettes.hslToColor(205f, 0.8f, 0.5f)
         assertTrue(color.red in 0f..1f && color.green in 0f..1f && color.blue in 0f..1f)
     }
@@ -86,6 +86,8 @@ class BackupRoundTripTest {
         val defaults = TrueWaveSettings()
         assertFalse(defaults.demoModeEnabled)
         assertFalse(defaults.masterSpamShieldEnabled)
+        assertFalse(defaults.dynamicMonet)
+        assertEquals("truewave_signature", defaults.paletteId)
         assertTrue(defaults.postCallNotificationEnabled)
         assertTrue(defaults.postCallUnknownOnly)
         assertTrue(defaults.gradientHeroCards)

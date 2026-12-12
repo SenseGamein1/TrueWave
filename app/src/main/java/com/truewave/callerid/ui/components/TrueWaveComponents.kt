@@ -183,6 +183,51 @@ fun AppleGroupedSection(
     }
 }
 
+/**
+ * Signature minimalist TrueWave Acoustic Crest logo rendered in pure Compose Canvas.
+ */
+@Composable
+fun TrueWaveBrandMark(
+    size: Dp = 30.dp,
+    primaryTint: Color = MaterialTheme.colorScheme.primary,
+    secondaryTint: Color = MaterialTheme.colorScheme.secondary,
+    tertiaryTint: Color = MaterialTheme.colorScheme.tertiary
+) {
+    Surface(
+        shape = RoundedCornerShape(size * 0.3f),
+        color = Color(0xFF0B0E1D),
+        border = BorderStroke(0.9.dp, primaryTint.copy(alpha = 0.45f)),
+        modifier = Modifier.size(size)
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.16f)) {
+            val w = this.size.width
+            val h = this.size.height
+            val harmonic = Path().apply {
+                moveTo(0f, h * 0.56f)
+                cubicTo(w * 0.18f, h * 0.28f, w * 0.34f, h * 0.80f, w * 0.52f, h * 0.50f)
+                cubicTo(w * 0.68f, h * 0.24f, w * 0.82f, h * 0.72f, w, h * 0.48f)
+            }
+            drawPath(
+                path = harmonic,
+                color = secondaryTint.copy(alpha = 0.78f),
+                style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            val crest = Path().apply {
+                moveTo(0f, h * 0.54f)
+                cubicTo(w * 0.15f, h * 0.54f, w * 0.22f, h * 0.18f, w * 0.35f, h * 0.18f)
+                cubicTo(w * 0.48f, h * 0.18f, w * 0.48f, h * 0.84f, w * 0.62f, h * 0.84f)
+                cubicTo(w * 0.76f, h * 0.84f, w * 0.78f, h * 0.26f, w * 0.90f, h * 0.26f)
+                cubicTo(w * 0.96f, h * 0.26f, w * 0.98f, h * 0.52f, w, h * 0.52f)
+            }
+            drawPath(
+                path = crest,
+                brush = Brush.linearGradient(listOf(primaryTint, tertiaryTint)),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+    }
+}
+
 @Composable
 fun SettingsIconBadge(
     icon: ImageVector,

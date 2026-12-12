@@ -96,7 +96,8 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 
 ## Feature Breakdown
 
-- **Contact-Poster & Dynamic-Island Ringing Overlay:** Material 3 Expressive floating card (`WindowManager`) pops *only* while ringing (plus optional outgoing toggle) — featuring a Contact-Poster diagonal gradient, decorative `Canvas` wave arcs, Dynamic-Island top status pill with live equalizer bars, pulsing concentric radar ring around real caller photos, spam gauge bar, and tactile action pills, dismissing the instant the call ends.
+- **TrueWave Prism Signature Look & Call Wrapped:** Launches by default in the signature **TrueWave Prism** artistic palette (Obsidian-Indigo + Electric Sky + Iris + Aurora Teal), accompanied by a new geometric **TrueWave Acoustic Crest** icon & **Call Wrapped** — an interactive Spotify-Wrapped-style on-device story recap of your calls, peak calling hours, top contacts, and minutes saved.
+- **Flagship Contact-Poster & Dynamic-Island Ringing Overlay:** Material 3 Expressive floating card (`WindowManager`) pops *only* while ringing (plus optional outgoing toggle) — featuring multi-stop studio poster gradients, twin `Canvas` acoustic wave ribbons matching the TrueWave logo, Dynamic-Island top status pill with a 5-bar equalizer, dual concentric radar rings with orbital arc shimmer around real caller photos, spam gauge bar, and tactile action pills, dismissing the instant the call ends.
 - **Real Contact & Caller Profile Photos:** Loads real Android contact photo URIs (`content://`) and lookup avatar URLs (`https://`) with smooth crossfade onto Recents cards, Contact-Poster sheets, and the Pre-Call Ringing Overlay (with gradient monogram fallback).
 - **Floating Capsule Dock & Grouped Apple-Style UI:** Hovering capsule bottom navigation, date-grouped Recents with inset hairlines, Spotlight unified Search bar with circular quick numpad, 240° sweeping Shield Dial with 2x2 Bento stats and smooth Bezier spline analytics, and collapsible grouped Settings with colorful icon badges.
 - **Notification-Only Post-Call Summary:** Shows Caller Name, Direction & Duration, Spam Status, Carrier/Region, and up to **3 customizable action buttons** — zero post-call screen popups.
@@ -142,37 +143,29 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 
 ---
 
-## How to Get Your Truecaller `installationId` Key
+## How to Connect Live Caller ID (`installationId` or Webhook)
 
-TrueWave does not bundle any hardcoded API keys — you keep 100% control over your own token, encrypted locally on-device with **Android Keystore AES-256-GCM**.
+TrueWave does not bundle hardcoded API keys — your credentials stay 100% under your control and are encrypted locally on-device with **Android Keystore AES-256-GCM**.
 
-### Option A: Directly on Your Android Phone (Using Termux — No PC Needed)
-1. Install **Termux** (from F-Droid or GitHub Releases).
-2. Run this single command:
-   ```bash
-   pkg install nodejs -y && npm install -g truecallerjs && truecallerjs login
-   ```
-3. Enter your phone number (with country code, e.g. `+9198XXXXXXXX`) and verify the OTP.
-4. Print your key:
-   ```bash
-   truecallerjs -i
-   ```
-5. Copy the `installationId` string and paste it into **TrueWave → Settings → Lookup Providers & Tokens → Save Token → Test Connection**.
+> **Important Note on Old CLI Tools:** Older third-party scripts such as `truecallerjs` and `truecallerpy` frequently fail now because automated CLI OTP logins are blocked upstream. Use one of the reliable methods below instead:
 
-### Option B: On Windows / macOS / Linux (Node.js or Python)
-- **Using Node.js (`truecallerjs`):**
-  ```bash
-  npx truecallerjs login
-  npx truecallerjs -i
-  ```
-- **Using Python (`truecallerpy`):**
-  ```bash
-  pip install truecallerpy
-  truecallerpy login
-  ```
-- Copy the printed `installationId`, open **TrueWave → Settings → Lookup Providers & Tokens**, paste it in, tap **Save Token**, and tap **Test Connection**.
+### Method 1: Truecaller Web Session (Desktop Chrome / Edge)
+1. Open **[truecaller.com](https://www.truecaller.com)** in Chrome, Edge, or Brave on a PC/Mac and sign in with your account.
+2. Press **`F12`** to open Developer Tools and switch to the **Network** tab.
+3. Search any phone number in the Truecaller Web search bar.
+4. Click the `search` request (e.g., `search5...`), scroll to **Request Headers**, and copy the `a1i0...` value next to `Authorization: Bearer `.
+5. In **TrueWave → Settings → Lookup Providers & Truecaller Key**, paste the token (TrueWave automatically strips `Bearer ` if included), tap **Save**, and tap **Test**.
 
-> **Tip:** Once your `installationId` works, keep **Local Room Cache TTL** at `30 Days` so repeat callers resolve offline in `<5ms` without hitting rate limits (`HTTP 429`).
+### Method 2: Personal Self-Hosted Webhook (Zero Third-Party Key Needed)
+1. In **TrueWave → Settings → Lookup Providers → Custom Self-Hosted Webhook → Configure**.
+2. Point TrueWave to your own Cloudflare Worker or JSON directory endpoint using `{number}` and `{country}` placeholders (`GET` or `POST`), and map your JSON response fields (`name`, `spamScore`, `carrier`).
+
+### Method 3: Zero-Key Offline Mode (Ready Out of the Box)
+Even with no token configured, TrueWave identifies saved Contacts + local custom tags, blocks Indian `+91140*` promotional telemarketers (while tagging `+91160*` service calls), catches neighbor-spoofing calls, and evaluates unlimited custom Prefix/Wildcard/Regex rules locally.
+
+> **Troubleshooting `HTTP 401` / `429`:**
+> - **`HTTP 401` (Expired/Invalid Key):** Sign out and back into `truecaller.com` in your browser to obtain a fresh `Bearer` token, paste it again, and tap **Save → Test**.
+> - **`HTTP 429` (Rate Limited):** Keep **Local Room Cache TTL** at `30 Days` so repeat callers resolve offline in `<5ms` without re-querying the network.
 
 ---
 

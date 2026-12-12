@@ -504,14 +504,18 @@ fun SettingsScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = {
-                                viewModel.updateSettings { it.copy(truecallerInstallationId = tokenText.trim()) }
-                                viewModel.postStatus("Encrypted token saved")
+                                val cleaned = sanitizeTokenInput(tokenText)
+                                tokenText = cleaned
+                                viewModel.updateSettings { it.copy(truecallerInstallationId = cleaned) }
+                                viewModel.postStatus("Encrypted key saved")
                             }) { Text("Save") }
                             FilledTonalButton(onClick = {
-                                viewModel.updateSettings { it.copy(truecallerInstallationId = tokenText.trim()) }
+                                val cleaned = sanitizeTokenInput(tokenText)
+                                tokenText = cleaned
+                                viewModel.updateSettings { it.copy(truecallerInstallationId = cleaned) }
                                 viewModel.testTruecallerConnection()
                             }) { Text("Test") }
-                            TextButton(onClick = { showTokenGuide = true }) { Text("How to Get Key") }
+                            TextButton(onClick = { showTokenGuide = true }) { Text("Setup Guide") }
                         }
                         if (!connTestMsg.isNullOrBlank()) {
                             Text(connTestMsg!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -669,35 +673,42 @@ fun SettingsScreen(
     }
 
     if (showTokenGuide) {
-        val termuxCmd = "pkg install nodejs -y && npm i -g truecallerjs && truecallerjs login && truecallerjs -i"
-        val pcCmd = "npx truecallerjs login && npx truecallerjs -i"
         AlertDialog(
             onDismissRequest = { showTokenGuide = false },
-            title = { Text("How to Get Truecaller installationId") },
+            title = { Text("Connect Live Caller ID", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "TrueWave works out of the box with offline TRAI 140/160 rules & custom blocklists. To unlock global live Caller ID, generate your personal installationId key:",
+                        "Old CLI tools like truecallerjs/truecallerpy often fail now because automated CLI OTP logins are blocked. Use either reliable method below:",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Option A: Directly on Android (Termux)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text(termuxCmd, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { viewModel.copyNumber(termuxCmd) }) { Text("Copy Termux Command") }
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Method 1: Truecaller Web Session (PC Browser)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                "1. Open truecaller.com in Chrome or Edge on your PC/Mac and sign in with your account.\n" +
+                                    "2. Press F12 (DevTools) -> open Network tab -> search any number.\n" +
+                                    "3. Click the search request, open Request Headers, and copy the Authorization token (a1i0...).\n" +
+                                    "4. Paste it here (TrueWave strips \"Bearer \" automatically), tap Save, then tap Test.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Option B: Windows / Mac / Linux (Node.js)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Text(pcCmd, style = MaterialTheme.typography.bodySmall)
-                            TextButton(onClick = { viewModel.copyNumber(pcCmd) }) { Text("Copy PC Command") }
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Method 2: Personal Webhook (No Key Needed)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(
+                                "Prefer zero third-party login? Tap Configure under Custom Self-Hosted Webhook to connect any Cloudflare Worker or JSON directory API using {number}.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     Text(
-                        "Verify your phone + OTP, copy the printed installationId, paste it in Settings, tap Save, then tap Test.",
+                        "Troubleshooting: If Test shows HTTP 401, sign out & back into truecaller.com to refresh your session token, and keep Room Cache TTL at 30 Days to prevent HTTP 429 limits.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             },
@@ -890,6 +901,17 @@ private fun PermissionRow(
             }
         }
     }
+}
+
+private fun sanitizeTokenInput(raw: String): String {
+    var t = raw.trim().removeSurrounding("\"").removeSurrounding("'")
+    if (t.startsWith("authorization:", ignoreCase = true)) {
+        t = t.substringAfter(':').trim()
+    }
+    if (t.startsWith("Bearer ", ignoreCase = true)) {
+        t = t.substring(7).trim()
+    }
+    return t
 }
 
 @Composable

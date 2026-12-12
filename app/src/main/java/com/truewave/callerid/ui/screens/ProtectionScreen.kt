@@ -2,32 +2,47 @@ package com.truewave.callerid.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Rule
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.truewave.callerid.data.local.CallInsightEntity
 import com.truewave.callerid.data.settings.TrueWaveSettings
+import com.truewave.callerid.domain.model.CallDirection
+import com.truewave.callerid.domain.model.RecentCallItem
 import com.truewave.callerid.domain.model.RuleAction
 import com.truewave.callerid.domain.model.RuleMatchType
 import com.truewave.callerid.ui.MainViewModel
@@ -48,10 +63,16 @@ fun ProtectionScreen(
     val vipTags by viewModel.vipTags.collectAsState()
     val insights by viewModel.insights.collectAsState()
     val blockedLog by viewModel.blockedLog.collectAsState()
+    val recents by viewModel.recents.collectAsState()
 
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showQuietHoursDialog by remember { mutableStateOf(false) }
+    var showWrappedDialog by remember { mutableStateOf(false) }
     var selectedSection by remember { mutableIntStateOf(0) }
+
+    val wrappedStats = remember(recents, insights, settings.demoModeEnabled) {
+        computeCallWrapped(recents, insights, settings.demoModeEnabled)
+    }
 
     val exportCsvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -202,6 +223,14 @@ fun ProtectionScreen(
             ProtectionBentoInsights(insights = insights, demoMode = settings.demoModeEnabled, activeRules = rules.count { it.enabled })
         }
 
+        // Spotify-Wrapped Style Basic Call Recap Card
+        item {
+            CallWrappedTeaserCard(
+                stats = wrappedStats,
+                onOpenStory = { showWrappedDialog = true }
+            )
+        }
+
         // Segmented Pill Tabs
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -231,7 +260,7 @@ fun ProtectionScreen(
                         )
                         GroupedInsetDivider()
                         ShieldGroupedSwitch(
-                            icon = Icons.Rounded.VolumeOff,
+                            icon = Icons.AutoMirrored.Rounded.VolumeOff,
                             badgeColor = Color(0xFFD97706),
                             title = "Auto-Silence Suspected Spam",
                             subtitle = "Mute ringtone for mid-risk telemarketers",
@@ -489,6 +518,311 @@ fun ProtectionScreen(
                 showQuietHoursDialog = false
             }
         )
+    }
+
+    if (showWrappedDialog) {
+        CallWrappedStoryDialog(
+            stats = wrappedStats,
+            onDismiss = { showWrappedDialog = false }
+        )
+    }
+}
+
+private data class CallWrappedStats(
+    val totalCalls: Int,
+    val talkMinutes: Int,
+    val spamDodged: Int,
+    val minutesSaved: Int,
+    val clarityPercent: Int,
+    val peakPeriodTitle: String,
+    val peakWindowSub: String,
+    val topCaller: String,
+    val topCarrier: String,
+    val isSamplePreview: Boolean
+)
+
+private fun computeCallWrapped(
+    recents: List<RecentCallItem>,
+    insights: List<CallInsightEntity>,
+    demoMode: Boolean
+): CallWrappedStats {
+    if (recents.isEmpty() && insights.isEmpty() && demoMode) {
+        return CallWrappedStats(
+            totalCalls = 42,
+            talkMinutes = 118,
+            spamDodged = 11,
+            minutesSaved = 28,
+            clarityPercent = 94,
+            peakPeriodTitle = "Afternoon Connector",
+            peakWindowSub = "Most calls ring between 12 PM – 5 PM",
+            topCaller = "Zomato Order Delivery",
+            topCarrier = "Airtel / Jio 5G",
+            isSamplePreview = true
+        )
+    }
+    val total = maxOf(recents.size, insights.size)
+    val totalSec = recents.sumOf { it.durationSec }
+    val talkMins = ((totalSec + 59) / 60).toInt().coerceAtLeast(if (totalSec > 0) 1 else 0)
+    val spamFromInsights = insights.count { it.wasBlocked || it.wasSpam }
+    val spamFromRecents = recents.count { (it.profile?.spamScore ?: 0) >= 6 || it.direction == CallDirection.REJECTED }
+    val spamDodged = maxOf(spamFromInsights, spamFromRecents)
+    val minutesSaved = spamDodged * 2
+    val identified = recents.count { !it.contactName.isNullOrBlank() || (it.profile != null && it.profile.displayName.isNotBlank()) }
+    val clarityPct = if (recents.isEmpty()) {
+        if (insights.isEmpty()) 100 else (insights.count { it.wasCacheHit } * 100 / insights.size).coerceIn(0, 100)
+    } else {
+        (identified * 100 / recents.size).coerceIn(0, 100)
+    }
+
+    val buckets = IntArray(4)
+    val cal = Calendar.getInstance()
+    recents.forEach {
+        cal.timeInMillis = it.timestampMs
+        when (cal.get(Calendar.HOUR_OF_DAY)) {
+            in 5..11 -> buckets[0]++
+            in 12..16 -> buckets[1]++
+            in 17..20 -> buckets[2]++
+            else -> buckets[3]++
+        }
+    }
+    val peakIdx = buckets.indices.maxByOrNull { buckets[it] } ?: 1
+    val (peakTitle, peakSub) = when (peakIdx) {
+        0 -> "Morning Starter" to "Peak calling between 5 AM – 12 PM"
+        1 -> "Afternoon Connector" to "Peak calling between 12 PM – 5 PM"
+        2 -> "Evening Closer" to "Peak calling between 5 PM – 9 PM"
+        else -> "Night Owl" to "Most activity after 9 PM"
+    }
+
+    val topCaller = recents
+        .mapNotNull { it.profile?.displayName?.takeIf { n -> n.isNotBlank() } ?: it.contactName?.takeIf { n -> n.isNotBlank() } }
+        .groupingBy { it }
+        .eachCount()
+        .maxByOrNull { it.value }
+        ?.key ?: "No Frequent Caller Yet"
+
+    val topCarrier = recents
+        .mapNotNull { it.profile?.carrier?.takeIf { c -> c.isNotBlank() } }
+        .groupingBy { it }
+        .eachCount()
+        .maxByOrNull { it.value }
+        ?.key ?: "Local Telecom"
+
+    return CallWrappedStats(
+        totalCalls = total,
+        talkMinutes = talkMins,
+        spamDodged = spamDodged,
+        minutesSaved = minutesSaved,
+        clarityPercent = clarityPct,
+        peakPeriodTitle = peakTitle,
+        peakWindowSub = peakSub,
+        topCaller = topCaller,
+        topCarrier = topCarrier,
+        isSamplePreview = false
+    )
+}
+
+@Composable
+private fun CallWrappedTeaserCard(
+    stats: CallWrappedStats,
+    onOpenStory: () -> Unit
+) {
+    val style = LocalTrueWaveThemeStyle.current
+    val grad = Brush.linearGradient(
+        listOf(
+            Color(0xFF1A1542),
+            Color(0xFF281C54),
+            Color(0xFF112A46)
+        )
+    )
+    TrueWaveCard(
+        backgroundBrush = if (style.isBasicLightweight) null else grad,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        borderColor = Color(0xFFA78BFA).copy(alpha = 0.45f),
+        onClick = onOpenStory,
+        modifier = Modifier.fillMaxWidth().applePressScale()
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val p = Path().apply {
+                    moveTo(0f, size.height * 0.72f)
+                    cubicTo(size.width * 0.3f, size.height * 0.42f, size.width * 0.65f, size.height * 0.95f, size.width, size.height * 0.56f)
+                }
+                drawPath(p, color = Color(0xFF38BDF8).copy(alpha = 0.18f), style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFA78BFA).copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, Color(0xFFC4B5FD).copy(alpha = 0.5f)),
+                    modifier = Modifier.size(46.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFE9D5FF), modifier = Modifier.size(22.dp))
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Call Wrapped · Your Recap",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (style.isBasicLightweight) MaterialTheme.colorScheme.onSurface else Color.White
+                    )
+                    Text(
+                        text = "${stats.totalCalls} calls · ${stats.spamDodged} spam dodged · ${stats.peakPeriodTitle}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (style.isBasicLightweight) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFCBD5E1),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(shape = CircleShape, color = Color(0xFF38BDF8)) {
+                    Text(
+                        text = "View",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF041624),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallWrappedStoryDialog(
+    stats: CallWrappedStats,
+    onDismiss: () -> Unit
+) {
+    var slide by remember { mutableIntStateOf(0) }
+    val slideThemes = listOf(
+        listOf(Color(0xFF131B3E), Color(0xFF28194E), Color(0xFF0C1022)) to Color(0xFF38BDF8),
+        listOf(Color(0xFF3D1334), Color(0xFF28123B), Color(0xFF13081C)) to Color(0xFFF472B6),
+        listOf(Color(0xFF0A2E38), Color(0xFF0D4243), Color(0xFF07161B)) to Color(0xFF2DD4BF),
+        listOf(Color(0xFF2C1E0B), Color(0xFF1F163A), Color(0xFF0B0D18)) to Color(0xFFFBBF24)
+    )
+    val (gradStops, accent) = slideThemes[slide]
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(30.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.2.dp, accent.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.linearGradient(gradStops))
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.10f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.85f, size.height * 0.16f),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    val ribbon = Path().apply {
+                        moveTo(0f, size.height * 0.85f)
+                        cubicTo(size.width * 0.35f, size.height * 0.72f, size.width * 0.70f, size.height * 0.96f, size.width, size.height * 0.78f)
+                    }
+                    drawPath(ribbon, color = accent.copy(alpha = 0.22f), style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round))
+                }
+
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (i in 0..3) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .clip(CircleShape)
+                                    .background(if (i <= slide) accent else Color.White.copy(alpha = 0.22f))
+                                    .clickable { slide = i }
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    AnimatedContent(
+                        targetState = slide,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(150)) },
+                        label = "wrappedSlide"
+                    ) { idx ->
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            when (idx) {
+                                0 -> {
+                                    Text("TRUEWAVE WRAPPED", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = accent)
+                                    Text("${stats.totalCalls} Calls Screen-Ready", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(
+                                        "${stats.talkMinutes} minutes of real conversations and ${stats.spamDodged} spam interruptions kept away (~${stats.minutesSaved} mins reclaimed).",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFE2E8F0)
+                                    )
+                                }
+                                1 -> {
+                                    Text("YOUR CALLING RHYTHM", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = accent)
+                                    Text(stats.peakPeriodTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(stats.peakWindowSub, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE2E8F0))
+                                }
+                                2 -> {
+                                    Text("FREQUENT CIRCLES", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = accent)
+                                    Text(stats.topCaller, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(
+                                        "Top recurring caller · Most traffic routed via ${stats.topCarrier}.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFE2E8F0)
+                                    )
+                                }
+                                else -> {
+                                    Text("PRIVACY & CLARITY SCORE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = accent)
+                                    Text("${stats.clarityPercent}% Caller Clarity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text(
+                                        "Zero ads. Zero contact-book uploads. 100% encrypted & evaluated locally on your phone.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = Color(0xFFE2E8F0)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = { if (slide > 0) slide-- },
+                            enabled = slide > 0
+                        ) {
+                            Text("Previous", color = if (slide > 0) Color.White else Color.White.copy(alpha = 0.3f))
+                        }
+                        Button(
+                            onClick = { if (slide < 3) slide++ else onDismiss() },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color(0xFF090D16))
+                        ) {
+                            Text(if (slide < 3) "Next" else "Done", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

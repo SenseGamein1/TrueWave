@@ -3,24 +3,33 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer Expressive Shield -->
-    <path
-        android:fillColor="#38BDF8"
-        android:pathData="M54,24 L76,33 C76,55 68,72 54,84 C40,72 32,55 32,33 Z" />
-    <!-- Inner Shield Cutout -->
-    <path
-        android:fillColor="#0F172A"
-        android:pathData="M54,29 L71,36.2 C71,54 64.5,68 54,78.2 C43.5,68 37,54 37,36.2 Z" />
-    <!-- Signal Wave Pulse -->
+    <!-- Refined Shield Crest Outline -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M41,54 L46.5,54 L50,43 L54,65 L58,47 L61.5,54 L67,54"
-        android:strokeColor="#7DD3FC"
+        android:pathData="M54,23 L76.5,32 C76.5,56 68,72.5 54,84.5 C40,72.5 31.5,56 31.5,32 Z"
+        android:strokeColor="#60A5FA"
+        android:strokeAlpha="0.45"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+    <!-- Secondary Harmonic Wave Ribbon -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,54 C40,42 45,65 51,53 C56,43 60,64 66,51 C70,43 72,50 75,54"
+        android:strokeColor="#A78BFA"
+        android:strokeAlpha="0.78"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="3.8" />
-    <!-- Top Crest Accent -->
+    <!-- Primary Acoustic Crest Wave -->
     <path
-        android:fillColor="#E0F2FE"
-        android:pathData="M54,24 L61,27 L54,30 L47,27 Z" />
+        android:fillColor="#00000000"
+        android:pathData="M33,54 C38.5,54 41.5,38 46.5,38 C51.5,38 51.5,70 56.5,70 C61.5,70 62.5,42 67.5,42 C71,42 72.5,54 76.5,54"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.8" />
+    <!-- North Star Crest Highlight -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M54,23m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
 </vector>

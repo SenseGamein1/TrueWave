@@ -85,8 +85,19 @@ class TruecallerProvider @Inject constructor(
 
     internal var testUrlBuilder: ((host: String, queryDigits: String, countryIso: String) -> String)? = null
 
+    internal fun sanitizeToken(raw: String): String {
+        var t = raw.trim().removeSurrounding("\"").removeSurrounding("'")
+        if (t.startsWith("authorization:", ignoreCase = true)) {
+            t = t.substringAfter(':').trim()
+        }
+        if (t.startsWith("Bearer ", ignoreCase = true)) {
+            t = t.substring(7).trim()
+        }
+        return t
+    }
+
     override suspend fun lookup(normalizedNumber: String, settings: TrueWaveSettings): LookupResult {
-        val token = settings.truecallerInstallationId.trim()
+        val token = sanitizeToken(settings.truecallerInstallationId)
         if (token.isEmpty()) return LookupResult.NotFound
         if (normalizedNumber.isBlank()) return LookupResult.NotFound
 
@@ -137,7 +148,7 @@ class TruecallerProvider @Inject constructor(
     }
 
     suspend fun testConnection(settings: TrueWaveSettings): Pair<Boolean, String> {
-        val token = settings.truecallerInstallationId.trim()
+        val token = sanitizeToken(settings.truecallerInstallationId)
         if (token.isEmpty()) return false to "Please enter an installationId token first."
         return when (val result = lookup("+9118001031906", settings)) {
             is LookupResult.Found -> true to "Success! Resolved: ${result.profile.displayName} via ${result.profile.source.label}"

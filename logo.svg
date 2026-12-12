@@ -1,18 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="twBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#1E3A8A"/>
+    <linearGradient id="twSky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090C1A"/>
+      <stop offset="55%" stop-color="#141C3D"/>
+      <stop offset="100%" stop-color="#1E1844"/>
     </linearGradient>
-    <linearGradient id="twShield" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#0284C7"/>
+    <linearGradient id="twRibbonA" x1="15%" y1="20%" x2="85%" y2="85%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
     </linearGradient>
+    <linearGradient id="twRibbonB" x1="15%" y1="80%" x2="85%" y2="15%">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="60%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+    <radialGradient id="twAura" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#090C1A" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="128" height="128" rx="32" fill="url(#twBg)"/>
-  <path d="M64 24 L94 36 C94 65 83 87 64 104 C45 87 34 65 34 36 Z" fill="url(#twShield)"/>
-  <path d="M64 31 L87 40.5 C87 63.5 78 81.5 64 95.5 C50 81.5 41 63.5 41 40.5 Z" fill="#0F172A"/>
-  <path d="M46 64 L53.5 64 L58.5 49 L64 79 L69.5 54 L74.5 64 L82 64"
-        fill="none" stroke="#7DD3FC" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M64 24 L73 28 L64 32 L55 28 Z" fill="#E0F2FE"/>
+  <rect width="128" height="128" rx="34" fill="url(#twSky)"/>
+  <circle cx="64" cy="60" r="54" fill="url(#twAura)"/>
+  <!-- Minimalist Shield Halo Frame -->
+  <path d="M64 21 L95 33.5 C95 66 83 89 64 106 C45 89 33 66 33 33.5 Z"
+        fill="none" stroke="url(#twRibbonA)" stroke-width="3.2" stroke-opacity="0.45" stroke-linejoin="round"/>
+  <!-- Back Harmonic Wave -->
+  <path d="M36 62 C44 45, 50 77, 58 60 C64 47, 70 76, 78 58 C83 47, 88 57, 92 62"
+        fill="none" stroke="url(#twRibbonB)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.72"/>
+  <!-- Primary TrueWave Signature Acoustic Crest -->
+  <path d="M34 62 C42 62, 46 39, 53 39 C60 39, 60 85, 67 85 C74 85, 75 45, 82 45 C87 45, 89 62, 95 62"
+        fill="none" stroke="url(#twRibbonA)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Top North Star Beacon Dot -->
+  <circle cx="64" cy="21" r="3.8" fill="#E0F2FE"/>
 </svg>

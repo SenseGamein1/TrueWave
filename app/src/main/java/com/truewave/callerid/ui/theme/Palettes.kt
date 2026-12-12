@@ -162,6 +162,7 @@ val TrueWaveTypography = Typography(
  */
 object TrueWavePalettes {
     val all: List<MaterialPalettePreset> = listOf(
+        MaterialPalettePreset("truewave_signature", "TrueWave Prism", Color(0xFF38BDF8), Color(0xFFA78BFA), Color(0xFF2DD4BF)),
         MaterialPalettePreset("ocean", "Ocean Blue", Color(0xFF0A84FF), Color(0xFF0066CC), Color(0xFF30D158)),
         MaterialPalettePreset("crimson", "Crimson", Color(0xFFFF453A), Color(0xFFD70015), Color(0xFFFF9F0A)),
         MaterialPalettePreset("emerald", "Emerald", Color(0xFF30D158), Color(0xFF059669), Color(0xFF38BDF8)),
@@ -230,20 +231,20 @@ private fun buildTonalScheme(
         val bg = when {
             amoled -> Color(0xFF000000)
             basicLightweight -> Color(0xFF0C0E13)
-            else -> Color(0xFF090B10)
+            else -> Color(0xFF080A14)
         }
         val surf = if (amoled) Color(0xFF000000) else bg
         val containerLow = when {
-            amoled -> Color(0xFF0C0F16)
+            amoled -> Color(0xFF0C0F18)
             basicLightweight -> Color(0xFF141820)
-            else -> Color(0xFF121620)
+            else -> Color(0xFF101524)
         }
         val container = when {
-            amoled -> Color(0xFF141923)
+            amoled -> Color(0xFF141925)
             basicLightweight -> Color(0xFF1B202B)
-            else -> Color(0xFF191F2C)
+            else -> Color(0xFF171E32)
         }
-        val containerHigh = if (amoled) Color(0xFF1C2332) else Color(0xFF222938)
+        val containerHigh = if (amoled) Color(0xFF1C2334) else Color(0xFF202A42)
         darkColorScheme(
             primary = seedPrimary,
             onPrimary = Color(0xFF041624),

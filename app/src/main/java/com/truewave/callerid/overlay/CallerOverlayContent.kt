@@ -23,12 +23,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
 import com.truewave.callerid.ui.components.CallerAvatar
@@ -51,8 +53,9 @@ data class OverlayUiState(
 )
 
 /**
- * Signature Pre-Call Ringing Overlay inspired by Apple Contact Posters + Dynamic Island
- * crafted strictly with Material 3 Expressive tonal layers, vector Canvas art, and zero blur shaders.
+ * Flagship Pre-Call Ringing Overlay inspired by Apple Contact Posters + Dynamic Island,
+ * built 100% with Material 3 tonal surfaces, multi-stop editorial gradients, and pure Compose
+ * acoustic Canvas ribbons (zero blur / RenderEffect shaders).
  */
 @Composable
 fun CallerOverlayContent(
@@ -74,28 +77,28 @@ fun CallerOverlayContent(
         val isSuspected = !isSpam && ((profile?.spamScore ?: 0) >= 4 || profile?.verdict == SpamVerdict.SUSPECTED_SPAM)
         val isBusiness = profile?.isVerified == true || profile?.isBusiness == true
 
-        val topGradientStart = when {
-            isSpam -> Color(0xFF4C0D16)
-            isSuspected -> Color(0xFF452408)
-            isBusiness -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
-            else -> Color(0xFF141B29)
-        }
-        val bottomGradientEnd = when {
-            isSpam -> Color(0xFF1A090D)
-            isSuspected -> Color(0xFF1B1107)
-            isBusiness -> Color(0xFF0C1524)
-            else -> Color(0xFF0B0F17)
+        val gradientStops = when {
+            isSpam -> listOf(Color(0xFF5C0B1F), Color(0xFF330814), Color(0xFF120408))
+            isSuspected -> listOf(Color(0xFF4E2707), Color(0xFF2C1504), Color(0xFF120902))
+            isBusiness -> listOf(Color(0xFF09243E), Color(0xFF0F3B57), Color(0xFF071222))
+            else -> listOf(Color(0xFF111938), Color(0xFF201742), Color(0xFF090D19))
         }
         val onContainerColor = when {
-            isSpam -> Color(0xFFFFE4E6)
+            isSpam -> Color(0xFFFFE4E8)
             isSuspected -> Color(0xFFFEF3C7)
-            else -> Color(0xFFF1F5F9)
+            else -> Color(0xFFF8FAFC)
         }
         val accentTint = when {
             isSpam -> Color(0xFFFB7185)
             isSuspected -> Color(0xFFFBBF24)
-            isBusiness -> MaterialTheme.colorScheme.primary
+            isBusiness -> Color(0xFF2DD4BF)
             else -> Color(0xFF38BDF8)
+        }
+        val secondaryWaveTint = when {
+            isSpam -> Color(0xFFFDA4AF)
+            isSuspected -> Color(0xFFFDE68A)
+            isBusiness -> Color(0xFF60A5FA)
+            else -> Color(0xFFA78BFA)
         }
         val animatedAccent = if (style.ultraLite) {
             accentTint
@@ -103,16 +106,15 @@ fun CallerOverlayContent(
             animateColorAsState(accentTint, label = "overlayAccent").value
         }
 
-        // Smooth radar pulse & equalizer wave animation while ringing
         val pulseTransition = rememberInfiniteTransition(label = "ringPulse")
         val ringPhase by if (style.ultraLite) {
-            remember { mutableFloatStateOf(0.4f) }
+            remember { mutableFloatStateOf(0.35f) }
         } else {
             pulseTransition.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(1800, easing = LinearEasing),
+                    animation = tween(2000, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "ringPhase"
@@ -125,7 +127,7 @@ fun CallerOverlayContent(
                 initialValue = 0f,
                 targetValue = 360f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(3400, easing = LinearEasing),
+                    animation = tween(3200, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "orbitDeg"
@@ -184,20 +186,20 @@ fun CallerOverlayContent(
                     )
                 }
         ) {
-            // Minimized Dynamic Island Capsule
+            // Minimized Dynamic Island Floating Pill
             if (state.minimized) {
                 Surface(
                     onClick = onToggleMinimize,
                     shape = CircleShape,
-                    color = Color(0xFF0E131D),
-                    border = BorderStroke(1.2.dp, animatedAccent.copy(alpha = 0.55f)),
-                    shadowElevation = 10.dp,
-                    modifier = Modifier.align(Alignment.CenterEnd)
+                    color = Color(0xFF090D18),
+                    border = BorderStroke(1.2.dp, animatedAccent.copy(alpha = 0.65f)),
+                    shadowElevation = 12.dp,
+                    modifier = Modifier.align(Alignment.CenterEnd).applePressScale()
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+                        modifier = Modifier.padding(start = 7.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         CallerAvatar(
                             displayName = profile?.displayName ?: state.rawNumber,
@@ -205,8 +207,9 @@ fun CallerOverlayContent(
                             isVerified = isBusiness,
                             photoUri = if (settings.overlayShowAvatar) profile?.avatarUrl?.takeIf { it.isNotBlank() } else null,
                             tint = animatedAccent,
-                            size = 28.dp
+                            size = 30.dp
                         )
+                        LiveEqualizerBars(accent = animatedAccent, phase = ringPhase, ultraLite = style.ultraLite)
                         Text(
                             text = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
                             color = onContainerColor,
@@ -215,71 +218,75 @@ fun CallerOverlayContent(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(animatedAccent)
-                        )
                     }
                 }
                 return@Box
             }
 
-            // Full Contact-Poster Floating Call Stage
+            // Full Studio Contact-Poster Floating Stage
             Surface(
                 onClick = { if (settings.overlayTapToDismiss) onDismiss() },
-                shape = RoundedCornerShape(30.dp),
+                shape = RoundedCornerShape(32.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.15.dp, animatedAccent.copy(alpha = 0.52f)),
-                shadowElevation = if (style.ultraLite) 0.dp else 16.dp,
+                border = BorderStroke(1.2.dp, animatedAccent.copy(alpha = 0.55f)),
+                shadowElevation = if (style.ultraLite) 0.dp else 18.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.linearGradient(listOf(topGradientStart, bottomGradientEnd)))
+                        .background(Brush.linearGradient(gradientStops))
                 ) {
-                    // Decorative Contact-Poster wave ribbons + subtle breathing radar arcs (pure vector, zero blur)
+                    // Artistic Acoustic Wave Poster Canvas (pure vector, zero blur)
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        val breath = 0.04f * sin(ringPhase * 2f * Math.PI).toFloat()
-                        val origin = Offset(size.width * 0.88f, size.height * 0.16f)
-                        listOf(0.28f, 0.48f, 0.68f).forEachIndexed { idx, factor ->
+                        val breath = 0.05f * sin(ringPhase * 2f * Math.PI).toFloat()
+                        val origin = Offset(size.width * 0.88f, size.height * 0.14f)
+                        listOf(0.24f, 0.44f, 0.64f).forEachIndexed { idx, factor ->
                             drawCircle(
-                                color = animatedAccent.copy(alpha = (0.09f - idx * 0.022f + breath * 0.3f).coerceIn(0.01f, 0.16f)),
-                                radius = size.width * (factor + breath * 0.25f),
+                                color = animatedAccent.copy(alpha = (0.10f - idx * 0.025f + breath * 0.25f).coerceIn(0.01f, 0.16f)),
+                                radius = size.width * (factor + breath * 0.2f),
                                 center = origin,
                                 style = Stroke(width = 1.4.dp.toPx())
                             )
                         }
-                        val wavePath = Path().apply {
-                            val yBase = size.height * 0.82f
-                            moveTo(0f, yBase)
+                        // Twin sculptural TrueWave acoustic wave ribbons along lower poster
+                        val w = size.width
+                        val h = size.height
+                        val ribbonA = Path().apply {
+                            val y0 = h * 0.78f
+                            moveTo(0f, y0)
                             cubicTo(
-                                size.width * 0.3f,
-                                yBase - (24.dp.toPx() * (1f + breath * 2f)),
-                                size.width * 0.68f,
-                                yBase + (18.dp.toPx() * (1f - breath * 2f)),
-                                size.width,
-                                yBase - 8.dp.toPx()
+                                w * 0.25f, y0 - (22.dp.toPx() * (1f + breath * 2.5f)),
+                                w * 0.62f, y0 + (18.dp.toPx() * (1f - breath * 2.5f)),
+                                w, y0 - 12.dp.toPx()
                             )
-                            lineTo(size.width, size.height)
-                            lineTo(0f, size.height)
-                            close()
                         }
                         drawPath(
-                            path = wavePath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(animatedAccent.copy(alpha = 0.08f), Color.Transparent)
+                            path = ribbonA,
+                            color = animatedAccent.copy(alpha = 0.16f),
+                            style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                        val ribbonB = Path().apply {
+                            val y0 = h * 0.84f
+                            moveTo(0f, y0 + 6.dp.toPx())
+                            cubicTo(
+                                w * 0.34f, y0 + (16.dp.toPx() * (1f - breath * 2f)),
+                                w * 0.70f, y0 - (20.dp.toPx() * (1f + breath * 2f)),
+                                w, y0 + 4.dp.toPx()
                             )
+                        }
+                        drawPath(
+                            path = ribbonB,
+                            color = secondaryWaveTint.copy(alpha = 0.14f),
+                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                     }
 
                     Column(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Top Dynamic-Island Style Pill Bar
+                        // Top Dynamic-Island Live Pill & Controls
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -287,34 +294,34 @@ fun CallerOverlayContent(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.35f),
-                                border = BorderStroke(0.75.dp, animatedAccent.copy(alpha = 0.35f))
+                                color = Color(0xFF070A13).copy(alpha = 0.72f),
+                                border = BorderStroke(0.9.dp, animatedAccent.copy(alpha = 0.45f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    // Live animated equalizer pulse bars
                                     LiveEqualizerBars(accent = animatedAccent, phase = ringPhase, ultraLite = style.ultraLite)
                                     Text(
                                         text = buildString {
                                             append(if (state.isOutgoing) "OUTGOING" else "INCOMING")
-                                            profile?.source?.let { append(" · ${it.label}") }
+                                            profile?.source?.let { append(" · ${it.label.uppercase()}") }
                                         },
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp),
                                         fontWeight = FontWeight.Bold,
                                         color = onContainerColor
                                     )
                                 }
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Surface(
                                     onClick = onToggleMinimize,
                                     shape = CircleShape,
                                     color = onContainerColor.copy(alpha = 0.12f),
-                                    modifier = Modifier.size(30.dp)
+                                    border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.16f)),
+                                    modifier = Modifier.size(32.dp).applePressScale()
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(Icons.Rounded.UnfoldLess, "Minimize", tint = onContainerColor, modifier = Modifier.size(16.dp))
@@ -324,7 +331,8 @@ fun CallerOverlayContent(
                                     onClick = onDismiss,
                                     shape = CircleShape,
                                     color = onContainerColor.copy(alpha = 0.12f),
-                                    modifier = Modifier.size(30.dp)
+                                    border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.16f)),
+                                    modifier = Modifier.size(32.dp).applePressScale()
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(Icons.Rounded.Close, "Dismiss", tint = onContainerColor, modifier = Modifier.size(16.dp))
@@ -333,37 +341,37 @@ fun CallerOverlayContent(
                             }
                         }
 
-                        // Hero Poster Identity Row: Dual Concentric Radar + Orbital Ring + Photo
+                        // Focal Contact-Poster Identity Stage
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(15.dp)
                         ) {
-                            Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(82.dp), contentAlignment = Alignment.Center) {
                                 if (!style.ultraLite) {
                                     Canvas(modifier = Modifier.fillMaxSize()) {
                                         val maxR = size.minDimension / 2f
                                         val p1 = ringPhase
                                         val p2 = (ringPhase + 0.5f) % 1f
                                         drawCircle(
-                                            color = animatedAccent.copy(alpha = (1f - p1) * 0.48f),
+                                            color = animatedAccent.copy(alpha = (1f - p1) * 0.50f),
                                             radius = (maxR * 0.72f) + (maxR * 0.28f * p1),
                                             style = Stroke(width = 2.dp.toPx())
                                         )
                                         drawCircle(
-                                            color = animatedAccent.copy(alpha = (1f - p2) * 0.35f),
+                                            color = secondaryWaveTint.copy(alpha = (1f - p2) * 0.38f),
                                             radius = (maxR * 0.72f) + (maxR * 0.28f * p2),
-                                            style = Stroke(width = 1.5.dp.toPx())
+                                            style = Stroke(width = 1.6.dp.toPx())
                                         )
                                         val inset = 6.dp.toPx()
                                         drawArc(
-                                            color = animatedAccent.copy(alpha = 0.78f),
+                                            color = animatedAccent.copy(alpha = 0.85f),
                                             startAngle = orbitDeg,
-                                            sweepAngle = 72f,
+                                            sweepAngle = 84f,
                                             useCenter = false,
                                             topLeft = Offset(inset, inset),
                                             size = Size(size.width - inset * 2, size.height - inset * 2),
-                                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                                            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                                         )
                                     }
                                 }
@@ -373,34 +381,34 @@ fun CallerOverlayContent(
                                     isVerified = isBusiness,
                                     photoUri = if (settings.overlayShowAvatar) profile?.avatarUrl?.takeIf { it.isNotBlank() } else null,
                                     tint = animatedAccent,
-                                    size = 58.dp
+                                    size = 64.dp
                                 )
                             }
 
                             if (state.isLoading && profile == null) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(0.75f)
-                                            .height(22.dp)
+                                            .fillMaxWidth(0.78f)
+                                            .height(24.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(onContainerColor.copy(alpha = 0.18f))
                                     )
                                     Text(
                                         text = PhoneNormalizer.formatDisplay(state.rawNumber),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = onContainerColor.copy(alpha = 0.85f)
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = onContainerColor.copy(alpha = 0.88f)
                                     )
                                 }
                             } else {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
                                             text = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
-                                            style = MaterialTheme.typography.titleLarge,
+                                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 22.sp, lineHeight = 26.sp),
                                             fontWeight = FontWeight.Bold,
                                             color = onContainerColor,
                                             maxLines = 2,
@@ -408,7 +416,7 @@ fun CallerOverlayContent(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (profile?.isVerified == true) {
-                                            Icon(Icons.Rounded.Verified, "Verified", tint = animatedAccent, modifier = Modifier.size(19.dp))
+                                            Icon(Icons.Rounded.Verified, "Verified", tint = animatedAccent, modifier = Modifier.size(20.dp))
                                         }
                                     }
 
@@ -416,22 +424,29 @@ fun CallerOverlayContent(
                                         Text(
                                             text = profile!!.altName,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = onContainerColor.copy(alpha = 0.82f),
+                                            fontWeight = FontWeight.Medium,
+                                            color = secondaryWaveTint.copy(alpha = 0.92f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    Text(
-                                        text = PhoneNormalizer.formatDisplay(state.rawNumber),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = onContainerColor.copy(alpha = 0.85f)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = onContainerColor.copy(alpha = 0.10f)
+                                    ) {
+                                        Text(
+                                            text = PhoneNormalizer.formatDisplay(state.rawNumber),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = onContainerColor.copy(alpha = 0.92f),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Metadata Pills + Spam Meter (Standard & Detailed)
+                        // Metadata Pill + Risk Meter Card
                         if (settings.overlayStyle != CallOverlayStyle.COMPACT && profile != null) {
                             if (settings.overlayShowCarrierLocation && (profile.carrier.isNotBlank() || profile.region.isNotBlank())) {
                                 val meta = listOfNotNull(
@@ -441,18 +456,19 @@ fun CallerOverlayContent(
                                 ).joinToString(" · ")
                                 Surface(
                                     shape = CircleShape,
-                                    color = onContainerColor.copy(alpha = 0.08f)
+                                    color = Color(0xFF070A13).copy(alpha = 0.42f),
+                                    border = BorderStroke(0.6.dp, onContainerColor.copy(alpha = 0.12f))
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(Icons.Rounded.LocationOn, null, tint = animatedAccent, modifier = Modifier.size(14.dp))
                                         Text(
                                             text = meta,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = onContainerColor.copy(alpha = 0.9f),
+                                            color = onContainerColor.copy(alpha = 0.92f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -462,13 +478,13 @@ fun CallerOverlayContent(
 
                             if (settings.overlayShowSpamMeter && (profile.spamScore > 0 || isSpam || isSuspected)) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color.Black.copy(alpha = 0.28f),
-                                    border = BorderStroke(0.75.dp, animatedAccent.copy(alpha = 0.25f))
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color(0xFF070A13).copy(alpha = 0.48f),
+                                    border = BorderStroke(0.85.dp, animatedAccent.copy(alpha = 0.34f))
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -489,7 +505,7 @@ fun CallerOverlayContent(
                                                 Text(
                                                     text = "${profile.spamReportsCount} reports",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = onContainerColor.copy(alpha = 0.78f)
+                                                    color = onContainerColor.copy(alpha = 0.80f)
                                                 )
                                             }
                                         }
@@ -520,7 +536,7 @@ fun CallerOverlayContent(
                                                     text = tag,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = onContainerColor,
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                                 )
                                             }
                                         }
@@ -529,7 +545,7 @@ fun CallerOverlayContent(
                             }
                         }
 
-                        // Bottom Tactile Action Pill Bar
+                        // Bottom Action Dock
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -544,7 +560,7 @@ fun CallerOverlayContent(
                                     modifier = Modifier.applePressScale()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
@@ -561,7 +577,7 @@ fun CallerOverlayContent(
                                 modifier = Modifier.applePressScale()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
@@ -573,7 +589,8 @@ fun CallerOverlayContent(
                             Surface(
                                 onClick = onDismiss,
                                 shape = CircleShape,
-                                color = animatedAccent.copy(alpha = 0.22f),
+                                color = animatedAccent.copy(alpha = 0.25f),
+                                border = BorderStroke(0.75.dp, animatedAccent.copy(alpha = 0.4f)),
                                 modifier = Modifier.applePressScale()
                             ) {
                                 Text(
@@ -581,7 +598,7 @@ fun CallerOverlayContent(
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = onContainerColor,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                                 )
                             }
                         }
@@ -595,24 +612,25 @@ fun CallerOverlayContent(
 @Composable
 private fun LiveEqualizerBars(accent: Color, phase: Float, ultraLite: Boolean) {
     val heights = if (ultraLite) {
-        listOf(0.55f, 0.9f, 0.65f, 0.75f)
+        listOf(0.55f, 0.9f, 0.65f, 0.8f, 0.5f)
     } else {
         listOf(
-            0.35f + 0.65f * abs(sin((phase * 2f * Math.PI).toFloat())),
-            0.35f + 0.65f * abs(sin(((phase + 0.25f) * 2f * Math.PI).toFloat())),
-            0.35f + 0.65f * abs(sin(((phase + 0.50f) * 2f * Math.PI).toFloat())),
-            0.35f + 0.65f * abs(sin(((phase + 0.75f) * 2f * Math.PI).toFloat()))
+            0.30f + 0.70f * abs(sin((phase * 2f * Math.PI).toFloat())),
+            0.30f + 0.70f * abs(sin(((phase + 0.20f) * 2f * Math.PI).toFloat())),
+            0.30f + 0.70f * abs(sin(((phase + 0.40f) * 2f * Math.PI).toFloat())),
+            0.30f + 0.70f * abs(sin(((phase + 0.60f) * 2f * Math.PI).toFloat())),
+            0.30f + 0.70f * abs(sin(((phase + 0.80f) * 2f * Math.PI).toFloat()))
         )
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.height(12.dp)
+        modifier = Modifier.height(13.dp)
     ) {
         heights.forEach { h ->
             Box(
                 modifier = Modifier
-                    .width(2.5.dp)
+                    .width(2.4.dp)
                     .fillMaxHeight(h)
                     .clip(CircleShape)
                     .background(accent)

@@ -114,4 +114,11 @@ class TruecallerProviderTest {
         val result = provider.lookup("+919876543210", settings)
         assertTrue(result is LookupResult.NetworkError)
     }
+
+    @Test
+    fun `sanitizeToken strips Bearer and authorization prefixes cleanly`() {
+        assertEquals("a1i0xyz123", provider.sanitizeToken("  Bearer a1i0xyz123  "))
+        assertEquals("a1i0xyz123", provider.sanitizeToken("authorization: Bearer a1i0xyz123"))
+        assertEquals("a1i0xyz123", provider.sanitizeToken("\"a1i0xyz123\""))
+    }
 }

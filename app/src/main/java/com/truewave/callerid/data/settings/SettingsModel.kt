@@ -6,8 +6,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class TrueWaveSettings(
     // Appearance & Material You
-    val dynamicMonet: Boolean = true,
-    val paletteId: String = "ocean",
+    val dynamicMonet: Boolean = false,
+    val paletteId: String = "truewave_signature",
     val useCustomAccent: Boolean = false,
     val customAccentHue: Float = 205f,
     val customAccentSaturation: Float = 0.78f,

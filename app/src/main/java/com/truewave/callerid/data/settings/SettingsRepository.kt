@@ -139,8 +139,8 @@ class SettingsRepository @Inject constructor(
         val decHeaders = if (encHeaders.isNotEmpty()) cryptoManager.decrypt(encHeaders) else ""
 
         return TrueWaveSettings(
-            dynamicMonet = p[Keys.DYNAMIC_MONET] ?: true,
-            paletteId = p[Keys.PALETTE_ID] ?: "ocean",
+            dynamicMonet = p[Keys.DYNAMIC_MONET] ?: false,
+            paletteId = p[Keys.PALETTE_ID] ?: "truewave_signature",
             useCustomAccent = p[Keys.USE_CUSTOM_ACCENT] ?: false,
             customAccentHue = p[Keys.CUSTOM_HUE] ?: 205f,
             customAccentSaturation = p[Keys.CUSTOM_SAT] ?: 0.78f,

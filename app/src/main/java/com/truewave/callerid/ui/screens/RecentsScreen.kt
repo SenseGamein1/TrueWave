@@ -1,11 +1,15 @@
 package com.truewave.callerid.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,8 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
@@ -36,12 +46,16 @@ import com.truewave.callerid.ui.PermissionHealth
 import com.truewave.callerid.ui.RecentsFilter
 import com.truewave.callerid.ui.components.CallerAvatar
 import com.truewave.callerid.ui.components.GroupedInsetDivider
+import com.truewave.callerid.ui.components.TrueWaveBrandMark
 import com.truewave.callerid.ui.components.TrueWaveCard
 import com.truewave.callerid.ui.components.applePressScale
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val RECENTS_TIME_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
     override fun initialValue(): SimpleDateFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
@@ -139,17 +153,20 @@ fun RecentsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text(
-                            text = "Recents",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (settings.masterSpamShieldEnabled) "Spam Blocking Active" else "Caller ID Active",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (settings.masterSpamShieldEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TrueWaveBrandMark(size = 36.dp)
+                        Column {
+                            Text(
+                                text = "Recents",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (settings.masterSpamShieldEnabled) "Spam Blocking Active" else "Caller ID Active",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (settings.masterSpamShieldEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -346,16 +363,6 @@ fun RecentsScreen(
                             else -> RoundedCornerShape(0.dp)
                         }
                         val targetNum = item.normalizedNumber.ifBlank { item.rawNumber }
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                when (value) {
-                                    SwipeToDismissBoxValue.StartToEnd -> if (targetNum.isNotBlank()) viewModel.dialNumber(targetNum)
-                                    SwipeToDismissBoxValue.EndToStart -> if (targetNum.isNotBlank()) viewModel.openWhatsApp(targetNum)
-                                    SwipeToDismissBoxValue.Settled -> Unit
-                                }
-                                false
-                            }
-                        )
                         Surface(
                             shape = itemShape,
                             color = rowSurfaceColor,
@@ -365,29 +372,11 @@ fun RecentsScreen(
                                 .then(if (!style.ultraLite) Modifier.animateItem() else Modifier)
                         ) {
                             Column {
-                                SwipeToDismissBox(
-                                    state = dismissState,
-                                    backgroundContent = {
-                                        val dir = dismissState.dismissDirection
-                                        val bg = when (dir) {
-                                            SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-                                            SwipeToDismissBoxValue.EndToStart -> Color(0xFF064E3B)
-                                            else -> Color.Transparent
-                                        }
-                                        Surface(color = bg, modifier = Modifier.fillMaxSize()) {
-                                            Row(
-                                                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
-                                            ) {
-                                                if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                                                    Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                                } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                                                    Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = Color(0xFFA7F3D0))
-                                                }
-                                            }
-                                        }
-                                    }
+                                DirectionalSwipeActionRow(
+                                    key = item.id,
+                                    rowBackground = rowSurfaceColor,
+                                    onSwipeRight = { if (targetNum.isNotBlank()) viewModel.dialNumber(targetNum) },
+                                    onSwipeLeft = { if (targetNum.isNotBlank()) viewModel.openWhatsApp(targetNum) }
                                 ) {
                                     RecentCallRow(
                                         item = item,
@@ -422,6 +411,112 @@ fun RecentsScreen(
                 .applePressScale()
         ) {
             Icon(Icons.Rounded.Dialpad, "Quick Lookup")
+        }
+    }
+}
+
+/**
+ * Scroll-safe horizontal swipe container: locks out horizontal drag the moment vertical scroll
+ * is detected so scrolling a long call list never triggers accidental dials or WhatsApp launches.
+ */
+@Composable
+private fun DirectionalSwipeActionRow(
+    key: Any,
+    rowBackground: Color,
+    onSwipeRight: () -> Unit,
+    onSwipeLeft: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val viewConfig = LocalViewConfiguration.current
+    val scope = rememberCoroutineScope()
+    val offsetX = remember(key) { Animatable(0f) }
+    val maxSwipePx = with(density) { 108.dp.toPx() }
+    val triggerPx = with(density) { 74.dp.toPx() }
+    val slop = viewConfig.touchSlop
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(key) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startX = down.position.x
+                    val startY = down.position.y
+                    var gestureMode = 0 // 0 = undecided, 1 = horizontal locked, -1 = vertical locked
+                    var prevX = startX
+
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+
+                        val totalDx = change.position.x - startX
+                        val totalDy = change.position.y - startY
+
+                        if (gestureMode == 0) {
+                            when {
+                                abs(totalDy) > slop && abs(totalDy) >= abs(totalDx) * 0.85f -> {
+                                    gestureMode = -1
+                                    break
+                                }
+                                abs(totalDx) > slop * 1.6f && abs(totalDx) > abs(totalDy) * 2.2f -> {
+                                    gestureMode = 1
+                                    prevX = change.position.x
+                                }
+                            }
+                        }
+
+                        if (gestureMode == 1) {
+                            val stepDx = change.position.x - prevX
+                            prevX = change.position.x
+                            change.consume()
+                            val nextVal = (offsetX.value + stepDx).coerceIn(-maxSwipePx, maxSwipePx)
+                            scope.launch { offsetX.snapTo(nextVal) }
+                        }
+                    }
+
+                    if (gestureMode == 1) {
+                        val releasedX = offsetX.value
+                        when {
+                            releasedX >= triggerPx -> onSwipeRight()
+                            releasedX <= -triggerPx -> onSwipeLeft()
+                        }
+                        scope.launch {
+                            offsetX.animateTo(
+                                targetValue = 0f,
+                                animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+                            )
+                        }
+                    }
+                }
+            }
+    ) {
+        if (offsetX.value != 0f) {
+            val isRight = offsetX.value > 0f
+            val bg = if (isRight) MaterialTheme.colorScheme.primaryContainer else Color(0xFF064E3B)
+            Row(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(bg)
+                    .padding(horizontal = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (isRight) Arrangement.Start else Arrangement.End
+            ) {
+                if (isRight) {
+                    Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                } else {
+                    Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = Color(0xFFA7F3D0))
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .background(rowBackground)
+        ) {
+            content()
         }
     }
 }
