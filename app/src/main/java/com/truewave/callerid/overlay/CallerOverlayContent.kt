@@ -18,9 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,10 +33,12 @@ import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
 import com.truewave.callerid.ui.components.CallerAvatar
 import com.truewave.callerid.ui.components.SpamRiskBar
+import com.truewave.callerid.ui.components.applePressScale
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.ui.theme.TrueWaveTheme
 import com.truewave.callerid.util.PhoneNormalizer
 import kotlin.math.abs
+import kotlin.math.sin
 
 @Immutable
 data class OverlayUiState(
@@ -106,11 +112,37 @@ fun CallerOverlayContent(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(1600, easing = FastOutSlowInEasing),
+                    animation = tween(1800, easing = LinearEasing),
                     repeatMode = RepeatMode.Restart
                 ),
                 label = "ringPhase"
             )
+        }
+        val orbitDeg by if (style.ultraLite) {
+            remember { mutableFloatStateOf(0f) }
+        } else {
+            pulseTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(3400, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "orbitDeg"
+            )
+        }
+
+        val enterProgress = remember { Animatable(if (style.ultraLite) 1f else 0f) }
+        LaunchedEffect(state.visible) {
+            if (state.visible && !style.ultraLite) {
+                enterProgress.snapTo(0f)
+                enterProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+                )
+            } else {
+                enterProgress.snapTo(1f)
+            }
         }
 
         var horizontalDrag by remember { mutableFloatStateOf(0f) }
@@ -119,6 +151,14 @@ fun CallerOverlayContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 6.dp)
+                .graphicsLayer {
+                    val p = enterProgress.value
+                    val s = 0.93f + 0.07f * p
+                    scaleX = s
+                    scaleY = s
+                    alpha = p
+                    translationX = horizontalDrag * 0.35f
+                }
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragEnd = {
@@ -191,8 +231,8 @@ fun CallerOverlayContent(
                 onClick = { if (settings.overlayTapToDismiss) onDismiss() },
                 shape = RoundedCornerShape(30.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.1.dp, animatedAccent.copy(alpha = 0.48f)),
-                shadowElevation = if (style.ultraLite) 0.dp else 14.dp,
+                border = BorderStroke(1.15.dp, animatedAccent.copy(alpha = 0.52f)),
+                shadowElevation = if (style.ultraLite) 0.dp else 16.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
@@ -200,17 +240,39 @@ fun CallerOverlayContent(
                         .fillMaxWidth()
                         .background(Brush.linearGradient(listOf(topGradientStart, bottomGradientEnd)))
                 ) {
-                    // Decorative subtle geometric wave arcs in Canvas (pure vector, zero blur)
+                    // Decorative Contact-Poster wave ribbons + subtle breathing radar arcs (pure vector, zero blur)
                     Canvas(modifier = Modifier.matchParentSize()) {
+                        val breath = 0.04f * sin(ringPhase * 2f * Math.PI).toFloat()
                         val origin = Offset(size.width * 0.88f, size.height * 0.16f)
                         listOf(0.28f, 0.48f, 0.68f).forEachIndexed { idx, factor ->
                             drawCircle(
-                                color = animatedAccent.copy(alpha = 0.08f - idx * 0.02f),
-                                radius = size.width * factor,
+                                color = animatedAccent.copy(alpha = (0.09f - idx * 0.022f + breath * 0.3f).coerceIn(0.01f, 0.16f)),
+                                radius = size.width * (factor + breath * 0.25f),
                                 center = origin,
                                 style = Stroke(width = 1.4.dp.toPx())
                             )
                         }
+                        val wavePath = Path().apply {
+                            val yBase = size.height * 0.82f
+                            moveTo(0f, yBase)
+                            cubicTo(
+                                size.width * 0.3f,
+                                yBase - (24.dp.toPx() * (1f + breath * 2f)),
+                                size.width * 0.68f,
+                                yBase + (18.dp.toPx() * (1f - breath * 2f)),
+                                size.width,
+                                yBase - 8.dp.toPx()
+                            )
+                            lineTo(size.width, size.height)
+                            lineTo(0f, size.height)
+                            close()
+                        }
+                        drawPath(
+                            path = wavePath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(animatedAccent.copy(alpha = 0.08f), Color.Transparent)
+                            )
+                        )
                     }
 
                     Column(
@@ -271,21 +333,37 @@ fun CallerOverlayContent(
                             }
                         }
 
-                        // Hero Poster Identity Row: Pulsing Avatar Ring + Bold Display Name
+                        // Hero Poster Identity Row: Dual Concentric Radar + Orbital Ring + Photo
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.size(76.dp), contentAlignment = Alignment.Center) {
                                 if (!style.ultraLite) {
                                     Canvas(modifier = Modifier.fillMaxSize()) {
                                         val maxR = size.minDimension / 2f
-                                        val r = (maxR * 0.72f) + (maxR * 0.28f * ringPhase)
+                                        val p1 = ringPhase
+                                        val p2 = (ringPhase + 0.5f) % 1f
                                         drawCircle(
-                                            color = animatedAccent.copy(alpha = (1f - ringPhase) * 0.45f),
-                                            radius = r,
+                                            color = animatedAccent.copy(alpha = (1f - p1) * 0.48f),
+                                            radius = (maxR * 0.72f) + (maxR * 0.28f * p1),
                                             style = Stroke(width = 2.dp.toPx())
+                                        )
+                                        drawCircle(
+                                            color = animatedAccent.copy(alpha = (1f - p2) * 0.35f),
+                                            radius = (maxR * 0.72f) + (maxR * 0.28f * p2),
+                                            style = Stroke(width = 1.5.dp.toPx())
+                                        )
+                                        val inset = 6.dp.toPx()
+                                        drawArc(
+                                            color = animatedAccent.copy(alpha = 0.78f),
+                                            startAngle = orbitDeg,
+                                            sweepAngle = 72f,
+                                            useCenter = false,
+                                            topLeft = Offset(inset, inset),
+                                            size = Size(size.width - inset * 2, size.height - inset * 2),
+                                            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
                                         )
                                     }
                                 }
@@ -462,7 +540,8 @@ fun CallerOverlayContent(
                                     onClick = onSilenceRinger,
                                     shape = CircleShape,
                                     color = onContainerColor.copy(alpha = 0.12f),
-                                    border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f))
+                                    border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f)),
+                                    modifier = Modifier.applePressScale()
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -478,7 +557,8 @@ fun CallerOverlayContent(
                                 onClick = { onCopyNumber(state.rawNumber) },
                                 shape = CircleShape,
                                 color = onContainerColor.copy(alpha = 0.12f),
-                                border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f))
+                                border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f)),
+                                modifier = Modifier.applePressScale()
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -493,7 +573,8 @@ fun CallerOverlayContent(
                             Surface(
                                 onClick = onDismiss,
                                 shape = CircleShape,
-                                color = animatedAccent.copy(alpha = 0.22f)
+                                color = animatedAccent.copy(alpha = 0.22f),
+                                modifier = Modifier.applePressScale()
                             ) {
                                 Text(
                                     text = "Hide",
@@ -514,12 +595,13 @@ fun CallerOverlayContent(
 @Composable
 private fun LiveEqualizerBars(accent: Color, phase: Float, ultraLite: Boolean) {
     val heights = if (ultraLite) {
-        listOf(0.55f, 0.9f, 0.65f)
+        listOf(0.55f, 0.9f, 0.65f, 0.75f)
     } else {
         listOf(
-            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((phase * Math.PI).toFloat())),
-            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(((phase + 0.33f) * Math.PI).toFloat())),
-            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(((phase + 0.66f) * Math.PI).toFloat()))
+            0.35f + 0.65f * abs(sin((phase * 2f * Math.PI).toFloat())),
+            0.35f + 0.65f * abs(sin(((phase + 0.25f) * 2f * Math.PI).toFloat())),
+            0.35f + 0.65f * abs(sin(((phase + 0.50f) * 2f * Math.PI).toFloat())),
+            0.35f + 0.65f * abs(sin(((phase + 0.75f) * 2f * Math.PI).toFloat()))
         )
     }
     Row(

@@ -164,6 +164,42 @@ class LookupRepository @Inject constructor(
         return ScreeningDecision(profile = cached?.let { applyLocalOverrides(it, tag, contactName) })
     }
 
+    suspend fun buildLocalLookupSnapshot(settings: TrueWaveSettings): LocalLookupSnapshot {
+        val now = System.currentTimeMillis()
+        val ttlMillis = if (settings.cacheTtl == CacheTtlOption.FOREVER) Long.MAX_VALUE else settings.cacheTtl.millis
+        val cacheMap = cacheDao.getAll().associateBy { it.normalizedNumber }
+        val tagMap = customTagDao.getAll().associateBy { it.normalizedNumber }
+        return LocalLookupSnapshot(
+            settings = settings,
+            cacheByNumber = cacheMap,
+            tagsByNumber = tagMap,
+            nowMs = now,
+            ttlMillis = ttlMillis
+        )
+    }
+
+    inner class LocalLookupSnapshot(
+        private val settings: TrueWaveSettings,
+        private val cacheByNumber: Map<String, CallerCacheEntity>,
+        private val tagsByNumber: Map<String, CustomTagEntity>,
+        private val nowMs: Long,
+        private val ttlMillis: Long
+    ) {
+        fun resolveCached(normalized: String, contactName: String? = null): CallerProfile? {
+            if (normalized.isEmpty()) return localRuleProvider.evaluateBuiltInHints("", settings)
+            val tag = tagsByNumber[normalized]
+            val entity = cacheByNumber[normalized]
+            val validCached = if (entity != null && (ttlMillis == Long.MAX_VALUE || (nowMs - entity.fetchedAtEpochMs) <= ttlMillis)) {
+                entity.toDomain()
+            } else {
+                null
+            }
+            if (validCached != null) return applyLocalOverrides(validCached, tag, contactName)
+            if (tag != null) return buildProfileFromTag(normalized, tag, contactName)
+            return null
+        }
+    }
+
     suspend fun lookupCachedOnly(rawNumber: String, contactName: String? = null): CallerProfile? {
         val settings = settingsRepository.current()
         val normalized = PhoneNormalizer.normalize(rawNumber, settings.defaultCountryCode)

@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -28,7 +31,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +45,35 @@ import com.truewave.callerid.domain.model.SurfaceStyle
 import com.truewave.callerid.domain.model.ThemeCharacter
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import kotlin.math.abs
+
+/**
+ * Tactile Apple-inspired spring scale down on touch without intercepting click handlers.
+ */
+fun Modifier.applePressScale(enabled: Boolean = true): Modifier = composed {
+    val ultraLite = com.truewave.callerid.ui.theme.LocalUltraLiteMode.current
+    if (!enabled || ultraLite) return@composed this
+    var pressed by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        label = "pressScale"
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitFirstDown(requireUnconsumed = false)
+                    pressed = true
+                    waitForUpOrCancellation()
+                    pressed = false
+                }
+            }
+        }
+}
 
 /**
  * Unified expressive card container that adapts automatically to SurfaceStyle,
@@ -274,11 +308,15 @@ fun CallerAvatar(
 ) {
     val context = LocalContext.current
     val style = LocalTrueWaveThemeStyle.current
-    val loadedBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoUri) {
-        value = AvatarBitmapLoader.load(context, photoUri)
+    val syncCached = remember(photoUri) { AvatarBitmapLoader.peek(photoUri) }
+    var loadedBitmap by remember(photoUri) { mutableStateOf(syncCached) }
+    LaunchedEffect(photoUri) {
+        if (loadedBitmap == null && !photoUri.isNullOrBlank()) {
+            loadedBitmap = AvatarBitmapLoader.load(context, photoUri)
+        }
     }
 
-    val initials = extractInitials(displayName)
+    val initials = remember(displayName) { extractInitials(displayName) }
     val showLetters = style.showMonograms && !isSpam && initials.isNotEmpty()
     val avatarShape = if (style.character == ThemeCharacter.BASIC_LIGHTWEIGHT) style.pillShape else CircleShape
 
@@ -295,7 +333,7 @@ fun CallerAvatar(
                     listOf(Color(0xFFDB2777), Color(0xFFF472B6)),
                     listOf(Color(0xFF0D9488), Color(0xFF2DD4BF))
                 )
-                palettes[abs(displayName.hashCode()) % palettes.size]
+                palettes[(displayName.hashCode() and 0x7fffffff) % palettes.size]
             }
         }
     }
@@ -470,15 +508,33 @@ fun BezierInsightChart(
 }
 
 private fun extractInitials(name: String): String {
-    val words = name.trim()
-        .split(Regex("\\s+"))
-        .filter { it.any { ch -> ch.isLetter() } }
-    if (words.isEmpty()) return ""
-    return if (words.size == 1) {
-        words[0].filter { it.isLetter() }.take(2).uppercase()
-    } else {
-        val a = words[0].firstOrNull { it.isLetter() } ?: return ""
-        val b = words[1].firstOrNull { it.isLetter() } ?: return a.uppercase()
-        "${a.uppercaseChar()}${b.uppercaseChar()}"
+    if (name.isBlank()) return ""
+    var firstWordLetter: Char? = null
+    var secondLetterInFirstWord: Char? = null
+    var secondWordLetter: Char? = null
+    var inWord = false
+    var wordsWithLetters = 0
+    for (i in 0 until name.length) {
+        val ch = name[i]
+        if (ch.isWhitespace()) {
+            inWord = false
+        } else {
+            if (!inWord) {
+                inWord = true
+                if (ch.isLetter()) {
+                    wordsWithLetters++
+                    if (firstWordLetter == null) firstWordLetter = ch
+                    else if (secondWordLetter == null) {
+                        secondWordLetter = ch
+                        break
+                    }
+                }
+            } else if (wordsWithLetters == 1 && secondLetterInFirstWord == null && ch.isLetter()) {
+                secondLetterInFirstWord = ch
+            }
+        }
     }
+    val c1 = firstWordLetter ?: return ""
+    val c2 = secondWordLetter ?: secondLetterInFirstWord
+    return if (c2 != null) "${c1.uppercaseChar()}${c2.uppercaseChar()}" else "${c1.uppercaseChar()}"
 }

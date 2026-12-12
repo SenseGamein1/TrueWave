@@ -162,29 +162,29 @@ val TrueWaveTypography = Typography(
  */
 object TrueWavePalettes {
     val all: List<MaterialPalettePreset> = listOf(
-        MaterialPalettePreset("ocean", "Ocean", Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF2DD4BF)),
-        MaterialPalettePreset("crimson", "Crimson", Color(0xFFF87171), Color(0xFFDC2626), Color(0xFFFB923C)),
-        MaterialPalettePreset("emerald", "Emerald", Color(0xFF34D399), Color(0xFF059669), Color(0xFF38BDF8)),
-        MaterialPalettePreset("sunset", "Sunset", Color(0xFFFB923C), Color(0xFFEA580C), Color(0xFFF43F5E)),
-        MaterialPalettePreset("lavender", "Lavender", Color(0xFFA78BFA), Color(0xFF7C3AED), Color(0xFFF472B6)),
+        MaterialPalettePreset("ocean", "Ocean Blue", Color(0xFF0A84FF), Color(0xFF0066CC), Color(0xFF30D158)),
+        MaterialPalettePreset("crimson", "Crimson", Color(0xFFFF453A), Color(0xFFD70015), Color(0xFFFF9F0A)),
+        MaterialPalettePreset("emerald", "Emerald", Color(0xFF30D158), Color(0xFF059669), Color(0xFF38BDF8)),
+        MaterialPalettePreset("sunset", "Sunset", Color(0xFFFF9F0A), Color(0xFFEA580C), Color(0xFFFF375F)),
+        MaterialPalettePreset("lavender", "Lavender", Color(0xFFBF5AF2), Color(0xFF7C3AED), Color(0xFFFF6482)),
         MaterialPalettePreset("nord", "Nord", Color(0xFF88C0D0), Color(0xFF5E81AC), Color(0xFFA3BE8C)),
         MaterialPalettePreset("gruvbox", "Gruvbox", Color(0xFFFABD2F), Color(0xFFD79921), Color(0xFFB8BB26)),
         MaterialPalettePreset("mocha", "Mocha", Color(0xFF89B4FA), Color(0xFFA6E3A1), Color(0xFFF38BA8)),
-        MaterialPalettePreset("pitch_indigo", "Pitch Indigo", Color(0xFF818CF8), Color(0xFF4F46E5), Color(0xFF22D3EE)),
-        MaterialPalettePreset("sakura", "Sakura", Color(0xFFF472B6), Color(0xFFDB2777), Color(0xFFFB7185)),
+        MaterialPalettePreset("pitch_indigo", "Pitch Indigo", Color(0xFF5E5CE6), Color(0xFF4F46E5), Color(0xFF64D2FF)),
+        MaterialPalettePreset("sakura", "Sakura", Color(0xFFFF375F), Color(0xFFDB2777), Color(0xFFFB7185)),
         MaterialPalettePreset("slate", "Slate", Color(0xFF94A3B8), Color(0xFF475569), Color(0xFF38BDF8)),
-        MaterialPalettePreset("forest", "Forest", Color(0xFF4ADE80), Color(0xFF15803D), Color(0xFFA3E635)),
-        MaterialPalettePreset("amber", "Amber", Color(0xFFFBBF24), Color(0xFFD97706), Color(0xFF2DD4BF)),
-        MaterialPalettePreset("teal", "Teal", Color(0xFF2DD4BF), Color(0xFF0D9488), Color(0xFF818CF8)),
+        MaterialPalettePreset("forest", "Forest", Color(0xFF32D74B), Color(0xFF15803D), Color(0xFFA3E635)),
+        MaterialPalettePreset("amber", "Amber", Color(0xFFFFD60A), Color(0xFFD97706), Color(0xFF2DD4BF)),
+        MaterialPalettePreset("teal", "Teal", Color(0xFF64D2FF), Color(0xFF0D9488), Color(0xFF818CF8)),
         MaterialPalettePreset("berry", "Berry", Color(0xFFC084FC), Color(0xFF9333EA), Color(0xFFFB7185)),
-        MaterialPalettePreset("cobalt", "Cobalt", Color(0xFF60A5FA), Color(0xFF2563EB), Color(0xFF34D399)),
-        MaterialPalettePreset("terracotta", "Terracotta", Color(0xFFFB923C), Color(0xFFC2410C), Color(0xFFFACC15)),
-        MaterialPalettePreset("mint", "Mint", Color(0xFF34D399), Color(0xFF10B981), Color(0xFF60A5FA)),
+        MaterialPalettePreset("cobalt", "Cobalt", Color(0xFF409CFF), Color(0xFF2563EB), Color(0xFF30D158)),
+        MaterialPalettePreset("terracotta", "Terracotta", Color(0xFFFF9F0A), Color(0xFFC2410C), Color(0xFFFACC15)),
+        MaterialPalettePreset("mint", "Mint", Color(0xFF66D4CF), Color(0xFF10B981), Color(0xFF60A5FA)),
         MaterialPalettePreset("midnight", "Midnight", Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFC084FC)),
-        MaterialPalettePreset("graphite", "Graphite", Color(0xFFA1A1AA), Color(0xFF52525B), Color(0xFF22D3EE)),
+        MaterialPalettePreset("graphite", "Graphite", Color(0xFFA1A1AA), Color(0xFF52525B), Color(0xFF64D2FF)),
         MaterialPalettePreset("aurora", "Aurora", Color(0xFF2DD4BF), Color(0xFF0EA5E9), Color(0xFFA78BFA)),
-        MaterialPalettePreset("rose_gold", "Rose Gold", Color(0xFFFB7185), Color(0xFFE11D48), Color(0xFFFBBF24)),
-        MaterialPalettePreset("cyber_cyan", "Cyber Cyan", Color(0xFF22D3EE), Color(0xFF0891B2), Color(0xFFF472B6)),
+        MaterialPalettePreset("rose_gold", "Rose Gold", Color(0xFFFF6482), Color(0xFFE11D48), Color(0xFFFFD60A)),
+        MaterialPalettePreset("cyber_cyan", "Cyber Cyan", Color(0xFF5AC8FA), Color(0xFF0891B2), Color(0xFFFF375F)),
         MaterialPalettePreset("espresso", "Espresso", Color(0xFFD97706), Color(0xFF92400E), Color(0xFF10B981))
     )
 
@@ -229,26 +229,26 @@ private fun buildTonalScheme(
     return if (dark) {
         val bg = when {
             amoled -> Color(0xFF000000)
-            basicLightweight -> Color(0xFF0E1116)
-            else -> Color(0xFF0B0E14)
+            basicLightweight -> Color(0xFF0C0E13)
+            else -> Color(0xFF090B10)
         }
         val surf = if (amoled) Color(0xFF000000) else bg
         val containerLow = when {
-            amoled -> Color(0xFF0D1017)
-            basicLightweight -> Color(0xFF14181F)
-            else -> Color(0xFF131822)
+            amoled -> Color(0xFF0C0F16)
+            basicLightweight -> Color(0xFF141820)
+            else -> Color(0xFF121620)
         }
         val container = when {
             amoled -> Color(0xFF141923)
-            basicLightweight -> Color(0xFF1A2029)
-            else -> Color(0xFF1A212E)
+            basicLightweight -> Color(0xFF1B202B)
+            else -> Color(0xFF191F2C)
         }
-        val containerHigh = if (amoled) Color(0xFF1B2230) else Color(0xFF222B3B)
+        val containerHigh = if (amoled) Color(0xFF1C2332) else Color(0xFF222938)
         darkColorScheme(
             primary = seedPrimary,
             onPrimary = Color(0xFF041624),
-            primaryContainer = seedPrimary.copy(alpha = if (basicLightweight) 0.16f else 0.20f),
-            onPrimaryContainer = Color(0xFFE6F4FF),
+            primaryContainer = seedPrimary.copy(alpha = if (basicLightweight) 0.16f else 0.22f),
+            onPrimaryContainer = Color(0xFFE8F4FF),
             secondary = seedSecondary,
             onSecondary = Color(0xFF051825),
             secondaryContainer = seedSecondary.copy(alpha = 0.22f),
@@ -258,27 +258,27 @@ private fun buildTonalScheme(
             tertiaryContainer = seedTertiary.copy(alpha = 0.20f),
             onTertiaryContainer = Color(0xFFD7FFF9),
             background = bg,
-            onBackground = Color(0xFFF1F5F9),
+            onBackground = Color(0xFFF8FAFC),
             surface = surf,
-            onSurface = Color(0xFFF1F5F9),
+            onSurface = Color(0xFFF8FAFC),
             surfaceVariant = container,
-            onSurfaceVariant = Color(0xFF94A3B8),
+            onSurfaceVariant = Color(0xFF98A4B8),
             surfaceContainerLowest = bg,
             surfaceContainerLow = containerLow,
             surfaceContainer = container,
             surfaceContainerHigh = containerHigh,
-            surfaceContainerHighest = Color(0xFF293447),
+            surfaceContainerHighest = Color(0xFF2A3346),
             outline = Color(0xFF475569),
-            outlineVariant = Color(0xFF232C3D),
-            error = Color(0xFFF87171),
+            outlineVariant = Color(0xFF232B3B),
+            error = Color(0xFFFF453A),
             onError = Color(0xFF2B0505),
             errorContainer = Color(0xFF281216),
             onErrorContainer = Color(0xFFFEE2E2)
         )
     } else {
-        val bg = if (basicLightweight) Color(0xFFFAFAFC) else Color(0xFFF4F7FB)
-        val containerLow = if (basicLightweight) Color(0xFFFFFFFF) else Color(0xFFFFFFFF)
-        val container = if (basicLightweight) Color(0xFFF1F5F9) else Color(0xFFEAF0F8)
+        val bg = if (basicLightweight) Color(0xFFF9FAFB) else Color(0xFFF2F4F8)
+        val containerLow = Color(0xFFFFFFFF)
+        val container = if (basicLightweight) Color(0xFFF1F5F9) else Color(0xFFE9EEF6)
         val darkSeed = Color(
             red = (seedPrimary.red * 0.72f).coerceIn(0f, 1f),
             green = (seedPrimary.green * 0.72f).coerceIn(0f, 1f),

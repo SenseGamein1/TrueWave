@@ -16,9 +16,21 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -30,8 +42,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -44,6 +58,7 @@ import com.truewave.callerid.service.PostCallNotifier
 import com.truewave.callerid.ui.MainViewModel
 import com.truewave.callerid.ui.PermissionHealth
 import com.truewave.callerid.ui.components.CallerProfileCard
+import com.truewave.callerid.ui.components.applePressScale
 import com.truewave.callerid.ui.screens.*
 import com.truewave.callerid.ui.theme.TrueWaveTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -188,6 +203,7 @@ class MainActivity : FragmentActivity() {
                     contentWindowInsets = WindowInsets.safeDrawing
                 ) { innerPadding ->
                     val isUltraLite = com.truewave.callerid.ui.theme.LocalUltraLiteMode.current
+                    val saveableStateHolder = rememberSaveableStateHolder()
                     Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                         AnimatedContent(
                             targetState = currentTab,
@@ -195,45 +211,61 @@ class MainActivity : FragmentActivity() {
                                 if (isUltraLite) {
                                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                                 } else {
-                                    fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                                    val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                    (slideInHorizontally(
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing),
+                                        initialOffsetX = { fullWidth -> (fullWidth * 0.08f * dir).toInt() }
+                                    ) + fadeIn(tween(220)) + scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = tween(240, easing = FastOutSlowInEasing)
+                                    )) togetherWith (slideOutHorizontally(
+                                        animationSpec = tween(180, easing = FastOutSlowInEasing),
+                                        targetOffsetX = { fullWidth -> (-fullWidth * 0.06f * dir).toInt() }
+                                    ) + fadeOut(tween(150)) + scaleOut(
+                                        targetScale = 0.985f,
+                                        animationSpec = tween(180)
+                                    ))
                                 }
                             },
                             label = "tabTransition"
                         ) { activeTab ->
-                            when (activeTab) {
-                                StartupTab.RECENTS -> RecentsScreen(
-                                    viewModel = viewModel,
-                                    settings = settings,
-                                    permissionHealth = permissionHealth,
-                                    onRequestCallLogPermission = requestRuntimePerms,
-                                    onNavigateToProtection = { currentTab = StartupTab.PROTECTION },
-                                    onNavigateToSearch = { currentTab = StartupTab.SEARCH },
-                                    onNavigateToSettings = { currentTab = StartupTab.SETTINGS }
-                                )
-                                StartupTab.SEARCH -> SearchScreen(
-                                    viewModel = viewModel,
-                                    settings = settings
-                                )
-                                StartupTab.PROTECTION -> ProtectionScreen(
-                                    viewModel = viewModel,
-                                    settings = settings
-                                )
-                                StartupTab.SETTINGS -> SettingsScreen(
-                                    viewModel = viewModel,
-                                    settings = settings,
-                                    permissionHealth = permissionHealth,
-                                    onRequestCallScreeningRole = requestScreeningRole,
-                                    onRequestOverlayPermission = requestOverlay,
-                                    onRequestRuntimePermissions = requestRuntimePerms,
-                                    onRequestBatteryOptimization = requestBattery,
-                                    onOpenAppInfo = openAppInfo
-                                )
+                            saveableStateHolder.SaveableStateProvider(activeTab.name) {
+                                when (activeTab) {
+                                    StartupTab.RECENTS -> RecentsScreen(
+                                        viewModel = viewModel,
+                                        settings = settings,
+                                        permissionHealth = permissionHealth,
+                                        onRequestCallLogPermission = requestRuntimePerms,
+                                        onNavigateToProtection = { currentTab = StartupTab.PROTECTION },
+                                        onNavigateToSearch = { currentTab = StartupTab.SEARCH },
+                                        onNavigateToSettings = { currentTab = StartupTab.SETTINGS }
+                                    )
+                                    StartupTab.SEARCH -> SearchScreen(
+                                        viewModel = viewModel,
+                                        settings = settings
+                                    )
+                                    StartupTab.PROTECTION -> ProtectionScreen(
+                                        viewModel = viewModel,
+                                        settings = settings
+                                    )
+                                    StartupTab.SETTINGS -> SettingsScreen(
+                                        viewModel = viewModel,
+                                        settings = settings,
+                                        permissionHealth = permissionHealth,
+                                        onRequestCallScreeningRole = requestScreeningRole,
+                                        onRequestOverlayPermission = requestOverlay,
+                                        onRequestRuntimePermissions = requestRuntimePerms,
+                                        onRequestBatteryOptimization = requestBattery,
+                                        onOpenAppInfo = openAppInfo
+                                    )
+                                }
                             }
                         }
 
                         // Floating Apple + Material 3 Expressive Capsule Dock
                         TrueWaveFloatingCapsuleDock(
                             currentTab = currentTab,
+                            ultraLite = isUltraLite,
                             onSelect = { tab ->
                                 if (settings.hapticsEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -368,6 +400,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun TrueWaveFloatingCapsuleDock(
     currentTab: StartupTab,
+    ultraLite: Boolean,
     onSelect: (StartupTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -380,9 +413,9 @@ private fun TrueWaveFloatingCapsuleDock(
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-        shadowElevation = 8.dp,
-        tonalElevation = 4.dp,
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)),
+        shadowElevation = if (ultraLite) 0.dp else 10.dp,
+        tonalElevation = if (ultraLite) 0.dp else 4.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -392,32 +425,64 @@ private fun TrueWaveFloatingCapsuleDock(
         ) {
             items.forEach { (tab, icon, label) ->
                 val selected = currentTab == tab
+                val itemWeight by animateFloatAsState(
+                    targetValue = if (selected) 1.55f else 0.85f,
+                    animationSpec = if (ultraLite) androidx.compose.animation.core.snap() else spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "dockWeight"
+                )
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "dockPillBg"
+                )
+                val iconTint by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "dockTint"
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected && !ultraLite) 1.1f else 1f,
+                    animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                    label = "dockIconScale"
+                )
                 Surface(
                     onClick = { onSelect(tab) },
                     shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                    modifier = Modifier.weight(1f)
+                    color = pillBg,
+                    modifier = Modifier.weight(itemWeight).applePressScale()
                 ) {
                     Row(
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = label,
-                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
+                            tint = iconTint,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
-                        if (selected) {
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
-                            )
+                        AnimatedVisibility(
+                            visible = selected,
+                            enter = expandHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180)),
+                            exit = shrinkHorizontally(spring(stiffness = Spring.StiffnessMedium)) + fadeOut(tween(120))
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }

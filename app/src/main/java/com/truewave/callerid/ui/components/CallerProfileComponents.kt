@@ -324,7 +324,7 @@ private fun PosterActionOrb(
             shape = CircleShape,
             color = accent.copy(alpha = 0.16f),
             border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-            modifier = Modifier.size(50.dp)
+            modifier = Modifier.size(50.dp).applePressScale()
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, label, tint = accent, modifier = Modifier.size(22.dp))

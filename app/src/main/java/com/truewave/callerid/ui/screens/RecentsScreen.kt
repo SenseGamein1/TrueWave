@@ -1,5 +1,8 @@
 package com.truewave.callerid.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -9,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
@@ -21,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,10 +37,15 @@ import com.truewave.callerid.ui.RecentsFilter
 import com.truewave.callerid.ui.components.CallerAvatar
 import com.truewave.callerid.ui.components.GroupedInsetDivider
 import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.components.applePressScale
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
 import java.text.SimpleDateFormat
 import java.util.*
+
+private val RECENTS_TIME_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
+}
 
 @Composable
 fun RecentsScreen(
@@ -109,16 +119,23 @@ fun RecentsScreen(
         }
     }
 
+    val cornerR = style.cardCornerDp
+    val rowSurfaceColor = when (style.surfaceStyle) {
+        SurfaceStyle.OUTLINED -> MaterialTheme.colorScheme.surface
+        SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
+        SurfaceStyle.TONAL -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             // Editorial Apple-inspired Header
-            item {
+            item(key = "header", contentType = "header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -141,7 +158,7 @@ fun RecentsScreen(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                            modifier = Modifier.height(38.dp)
+                            modifier = Modifier.height(38.dp).applePressScale()
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp),
@@ -165,7 +182,7 @@ fun RecentsScreen(
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            modifier = Modifier.size(38.dp)
+                            modifier = Modifier.size(38.dp).applePressScale()
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -181,10 +198,11 @@ fun RecentsScreen(
             }
 
             // Sleek Pill Filters
-            item {
+            item(key = "filters", contentType = "filters") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 10.dp)
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -192,16 +210,27 @@ fun RecentsScreen(
                         val selected = filter == entry
                         val count = counts[entry] ?: 0
                         val label = if (count > 0 && entry != RecentsFilter.ALL) "${entry.label} · $count" else entry.label
+                        val pillBg by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "filterPillBg"
+                        )
+                        val pillText by animateColorAsState(
+                            targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                            label = "filterPillText"
+                        )
                         Surface(
                             onClick = { viewModel.setRecentsFilter(entry) },
                             shape = CircleShape,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = if (selected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                            color = pillBg,
+                            border = if (selected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                            modifier = Modifier.applePressScale()
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = pillText,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -211,11 +240,11 @@ fun RecentsScreen(
 
             // Permission Banner if Call Log missing
             if (!permissionHealth.callLog) {
-                item {
+                item(key = "perm_banner", contentType = "banner") {
                     TrueWaveCard(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
                         borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -237,7 +266,7 @@ fun RecentsScreen(
 
             // Non-blocking Connect Caller ID Key banner in real user mode
             if (settings.truecallerInstallationId.isBlank() && !settings.demoModeEnabled && !settings.tokenBannerDismissed) {
-                item {
+                item(key = "token_banner", contentType = "banner") {
                     TrueWaveCard(
                         backgroundBrush = if (style.useGradients) {
                             Brush.linearGradient(
@@ -248,7 +277,7 @@ fun RecentsScreen(
                             )
                         } else null,
                         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -275,8 +304,8 @@ fun RecentsScreen(
             }
 
             if (filtered.isEmpty()) {
-                item {
-                    TrueWaveCard(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                item(key = "empty", contentType = "empty") {
+                    TrueWaveCard(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -294,80 +323,85 @@ fun RecentsScreen(
                 }
             } else {
                 groupedByDay.forEach { (sectionTitle, dayItems) ->
-                    item(key = "header_$sectionTitle") {
+                    item(key = "header_$sectionTitle", contentType = "section_header") {
                         Text(
-                            text = sectionTitle,
-                            style = MaterialTheme.typography.titleSmall,
+                            text = sectionTitle.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                            modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 6.dp)
                         )
                     }
-                    item(key = "group_$sectionTitle") {
+                    itemsIndexed(
+                        items = dayItems,
+                        key = { _, item -> item.id },
+                        contentType = { _, _ -> "recent_call" }
+                    ) { idx, item ->
+                        val isFirst = idx == 0
+                        val isLast = idx == dayItems.lastIndex
+                        val itemShape: Shape = when {
+                            isFirst && isLast -> style.cardShape
+                            isFirst -> RoundedCornerShape(topStart = cornerR, topEnd = cornerR)
+                            isLast -> RoundedCornerShape(bottomStart = cornerR, bottomEnd = cornerR)
+                            else -> RoundedCornerShape(0.dp)
+                        }
+                        val targetNum = item.normalizedNumber.ifBlank { item.rawNumber }
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                when (value) {
+                                    SwipeToDismissBoxValue.StartToEnd -> if (targetNum.isNotBlank()) viewModel.dialNumber(targetNum)
+                                    SwipeToDismissBoxValue.EndToStart -> if (targetNum.isNotBlank()) viewModel.openWhatsApp(targetNum)
+                                    SwipeToDismissBoxValue.Settled -> Unit
+                                }
+                                false
+                            }
+                        )
                         Surface(
-                            shape = style.cardShape,
-                            color = when (style.surfaceStyle) {
-                                SurfaceStyle.OUTLINED -> MaterialTheme.colorScheme.surface
-                                SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
-                                SurfaceStyle.TONAL -> MaterialTheme.colorScheme.surfaceContainerLow
-                            },
-                            border = BorderStroke(
-                                width = if (style.surfaceStyle == SurfaceStyle.OUTLINED || style.isBasicLightweight) 1.dp else 0.75.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = itemShape,
+                            color = rowSurfaceColor,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = if (isLast) 8.dp else 0.dp)
+                                .then(if (!style.ultraLite) Modifier.animateItem() else Modifier)
                         ) {
                             Column {
-                                dayItems.forEachIndexed { idx, item ->
-                                    val targetNum = item.normalizedNumber.ifBlank { item.rawNumber }
-                                    val dismissState = rememberSwipeToDismissBoxState(
-                                        confirmValueChange = { value ->
-                                            when (value) {
-                                                SwipeToDismissBoxValue.StartToEnd -> if (targetNum.isNotBlank()) viewModel.dialNumber(targetNum)
-                                                SwipeToDismissBoxValue.EndToStart -> if (targetNum.isNotBlank()) viewModel.openWhatsApp(targetNum)
-                                                SwipeToDismissBoxValue.Settled -> Unit
-                                            }
-                                            false
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    backgroundContent = {
+                                        val dir = dismissState.dismissDirection
+                                        val bg = when (dir) {
+                                            SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
+                                            SwipeToDismissBoxValue.EndToStart -> Color(0xFF064E3B)
+                                            else -> Color.Transparent
                                         }
-                                    )
-                                    SwipeToDismissBox(
-                                        state = dismissState,
-                                        backgroundContent = {
-                                            val dir = dismissState.dismissDirection
-                                            val bg = when (dir) {
-                                                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
-                                                SwipeToDismissBoxValue.EndToStart -> Color(0xFF064E3B)
-                                                else -> Color.Transparent
-                                            }
-                                            Surface(color = bg, modifier = Modifier.fillMaxSize()) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
-                                                ) {
-                                                    if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                                                        Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                                                    } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                                                        Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = Color(0xFFA7F3D0))
-                                                    }
+                                        Surface(color = bg, modifier = Modifier.fillMaxSize()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
+                                            ) {
+                                                if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                                                    Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                                } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                                                    Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = Color(0xFFA7F3D0))
                                                 }
                                             }
                                         }
-                                    ) {
-                                        RecentCallRow(
-                                            item = item,
-                                            settings = settings,
-                                            onClick = { viewModel.openCallDetail(item) },
-                                            onLookupClick = { viewModel.lookupSingleRecent(item) },
-                                            onBlockClick = {
-                                                val currentlyBlocked = item.profile?.isBlocked == true
-                                                viewModel.saveCustomTag(number = targetNum, isBlocked = !currentlyBlocked)
-                                            }
-                                        )
                                     }
-                                    if (idx < dayItems.lastIndex) {
-                                        GroupedInsetDivider(startIndent = 76.dp)
-                                    }
+                                ) {
+                                    RecentCallRow(
+                                        item = item,
+                                        settings = settings,
+                                        onClick = { viewModel.openCallDetail(item) },
+                                        onLookupClick = { viewModel.lookupSingleRecent(item) },
+                                        onBlockClick = {
+                                            val currentlyBlocked = item.profile?.isBlocked == true
+                                            viewModel.saveCustomTag(number = targetNum, isBlocked = !currentlyBlocked)
+                                        }
+                                    )
+                                }
+                                if (!isLast) {
+                                    GroupedInsetDivider(startIndent = 76.dp)
                                 }
                             }
                         }
@@ -385,6 +419,7 @@ fun RecentsScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 18.dp, bottom = 92.dp)
+                .applePressScale()
         ) {
             Icon(Icons.Rounded.Dialpad, "Quick Lookup")
         }
@@ -427,7 +462,7 @@ private fun RecentCallRow(
         (profile == null || profile.source == LookupSource.UNKNOWN)
 
     val timeLabel = remember(item.timestampMs) {
-        SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(item.timestampMs))
+        RECENTS_TIME_FORMAT.get()?.format(Date(item.timestampMs)).orEmpty()
     }
     val resolvedPhoto = item.contactPhotoUri ?: profile?.avatarUrl?.takeIf { it.isNotBlank() }
 

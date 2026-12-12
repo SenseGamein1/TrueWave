@@ -1,5 +1,13 @@
 package com.truewave.callerid.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -224,9 +232,13 @@ fun SearchScreen(
             }
         }
 
-        // Apple-style Circular T9 Quick Numpad
-        if (showNumpad) {
-            item {
+        // Apple-style Circular T9 Quick Numpad with spring reveal
+        item {
+            AnimatedVisibility(
+                visible = showNumpad,
+                enter = expandVertically(spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180)),
+                exit = shrinkVertically(spring(stiffness = Spring.StiffnessMedium)) + fadeOut(tween(140))
+            ) {
                 AppleQuickNumpad(
                     onDigit = { d -> viewModel.setSearchQuery(query + d) },
                     onBackspace = { if (query.isNotEmpty()) viewModel.setSearchQuery(query.dropLast(1)) },
@@ -393,7 +405,7 @@ private fun AppleQuickNumpad(
                             onClick = { onDigit(digit) },
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.size(66.dp)
+                            modifier = Modifier.size(66.dp).applePressScale()
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
@@ -424,7 +436,7 @@ private fun AppleQuickNumpad(
                     onClick = onCall,
                     shape = CircleShape,
                     color = Color(0xFF10B981),
-                    modifier = Modifier.size(66.dp)
+                    modifier = Modifier.size(66.dp).applePressScale()
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.Call, "Dial", tint = Color.White, modifier = Modifier.size(28.dp))

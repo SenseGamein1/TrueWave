@@ -76,8 +76,9 @@ class CallLogRepository @Inject constructor(
         val settings = settingsRepository.current()
         val simSlotMap = buildSimSlotMap()
         val items = mutableListOf<RecentCallItem>()
-        val photoCache = HashMap<String, String?>()
         val contactsAllowed = hasContactsPermission()
+        val photoCache = if (contactsAllowed) preloadContactPhotosMap(settings.defaultCountryCode) else emptyMap()
+        val lookupSnapshot = lookupRepository.buildLocalLookupSnapshot(settings)
 
         val projection = arrayOf(
             CallLog.Calls._ID,
@@ -119,10 +120,8 @@ class CallLogRepository @Inject constructor(
                     val phoneAccountId = if (accIdx >= 0) cursor.getString(accIdx).orEmpty() else ""
 
                     val normalized = PhoneNormalizer.normalize(rawNumber, settings.defaultCountryCode)
-                    if (photoUri == null && contactsAllowed && normalized.isNotEmpty() && !cachedContact.isNullOrBlank()) {
-                        photoUri = photoCache.getOrPut(normalized) {
-                            findContactInfoSync(rawNumber)?.photoUri
-                        }
+                    if (photoUri == null && contactsAllowed && normalized.isNotEmpty()) {
+                        photoUri = photoCache[normalized]
                     }
 
                     val direction = when (type) {
@@ -133,11 +132,7 @@ class CallLogRepository @Inject constructor(
                         else -> CallDirection.UNKNOWN
                     }
                     val simSlot = resolveSimSlot(phoneAccountId, simSlotMap)
-                    val cachedProfile = if (normalized.isNotEmpty()) {
-                        lookupRepository.lookupCachedOnly(normalized, cachedContact)
-                    } else {
-                        lookupRepository.lookupCachedOnly("", null)
-                    }
+                    val cachedProfile = lookupSnapshot.resolveCached(normalized, cachedContact)
 
                     items += RecentCallItem(
                         id = id,
@@ -163,34 +158,36 @@ class CallLogRepository @Inject constructor(
         items
     }
 
-    private fun findContactInfoSync(rawNumber: String): ContactLookupInfo? {
-        return try {
-            val lookupUri = Uri.withAppendedPath(
-                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-                Uri.encode(rawNumber)
-            )
+    private fun preloadContactPhotosMap(defaultCountryCode: String): Map<String, String> {
+        val map = HashMap<String, String>(64)
+        try {
             context.contentResolver.query(
-                lookupUri,
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 arrayOf(
-                    ContactsContract.PhoneLookup.DISPLAY_NAME,
-                    ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
                 ),
-                null,
+                "${ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI} IS NOT NULL",
                 null,
                 null
             )?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    ContactLookupInfo(
-                        displayName = cursor.getString(0)?.takeIf { it.isNotBlank() },
-                        photoUri = cursor.getString(1)?.takeIf { it.isNotBlank() }
-                    )
-                } else null
+                val numCol = 0
+                val photoCol = 1
+                while (cursor.moveToNext()) {
+                    val raw = cursor.getString(numCol) ?: continue
+                    val photo = cursor.getString(photoCol)?.takeIf { it.isNotBlank() } ?: continue
+                    val norm = PhoneNormalizer.normalize(raw, defaultCountryCode)
+                    if (norm.isNotEmpty() && !map.containsKey(norm)) {
+                        map[norm] = photo
+                    }
+                }
             }
         } catch (_: SecurityException) {
-            null
+            return emptyMap()
         } catch (_: Exception) {
-            null
+            return emptyMap()
         }
+        return map
     }
 
     private fun buildSimSlotMap(): Map<String, Int> {
