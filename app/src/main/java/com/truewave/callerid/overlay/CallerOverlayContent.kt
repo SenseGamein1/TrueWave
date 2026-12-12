@@ -1,7 +1,9 @@
 package com.truewave.callerid.overlay
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
@@ -15,13 +17,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.*
+import com.truewave.callerid.ui.components.CallerAvatar
 import com.truewave.callerid.ui.components.SpamRiskBar
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.ui.theme.TrueWaveTheme
@@ -38,6 +44,10 @@ data class OverlayUiState(
     val profile: CallerProfile? = null
 )
 
+/**
+ * Signature Pre-Call Ringing Overlay inspired by Apple Contact Posters + Dynamic Island
+ * crafted strictly with Material 3 Expressive tonal layers, vector Canvas art, and zero blur shaders.
+ */
 @Composable
 fun CallerOverlayContent(
     state: OverlayUiState,
@@ -50,6 +60,7 @@ fun CallerOverlayContent(
     onSilenceRinger: () -> Unit
 ) {
     TrueWaveTheme(settings = settings) {
+        val style = LocalTrueWaveThemeStyle.current
         val profile = state.profile
         val isSpam = (profile?.spamScore ?: 0) >= settings.spamScoreThreshold ||
             profile?.verdict == SpamVerdict.HIGH_RISK_SPAM ||
@@ -57,28 +68,49 @@ fun CallerOverlayContent(
         val isSuspected = !isSpam && ((profile?.spamScore ?: 0) >= 4 || profile?.verdict == SpamVerdict.SUSPECTED_SPAM)
         val isBusiness = profile?.isVerified == true || profile?.isBusiness == true
 
-        val style = LocalTrueWaveThemeStyle.current
-        val containerTarget = when {
-            isSpam -> style.semantic.spamContainer
-            isSuspected -> style.semantic.suspectContainer
-            isBusiness -> MaterialTheme.colorScheme.primaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        val topGradientStart = when {
+            isSpam -> Color(0xFF4C0D16)
+            isSuspected -> Color(0xFF452408)
+            isBusiness -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+            else -> Color(0xFF141B29)
+        }
+        val bottomGradientEnd = when {
+            isSpam -> Color(0xFF1A090D)
+            isSuspected -> Color(0xFF1B1107)
+            isBusiness -> Color(0xFF0C1524)
+            else -> Color(0xFF0B0F17)
         }
         val onContainerColor = when {
-            isSpam -> style.semantic.onSpamContainer
-            isSuspected -> style.semantic.onSuspectContainer
-            isBusiness -> MaterialTheme.colorScheme.onPrimaryContainer
-            else -> MaterialTheme.colorScheme.onSurface
+            isSpam -> Color(0xFFFFE4E6)
+            isSuspected -> Color(0xFFFEF3C7)
+            else -> Color(0xFFF1F5F9)
         }
         val accentTint = when {
-            isSpam -> style.semantic.spamAccent
-            isSuspected -> style.semantic.suspectAccent
-            else -> MaterialTheme.colorScheme.primary
+            isSpam -> Color(0xFFFB7185)
+            isSuspected -> Color(0xFFFBBF24)
+            isBusiness -> MaterialTheme.colorScheme.primary
+            else -> Color(0xFF38BDF8)
         }
-        val containerColor = if (style.ultraLite) {
-            containerTarget
+        val animatedAccent = if (style.ultraLite) {
+            accentTint
         } else {
-            animateColorAsState(containerTarget, label = "overlayColor").value
+            animateColorAsState(accentTint, label = "overlayAccent").value
+        }
+
+        // Smooth radar pulse & equalizer wave animation while ringing
+        val pulseTransition = rememberInfiniteTransition(label = "ringPulse")
+        val ringPhase by if (style.ultraLite) {
+            remember { mutableFloatStateOf(0.4f) }
+        } else {
+            pulseTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1600, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "ringPhase"
+            )
         }
 
         var horizontalDrag by remember { mutableFloatStateOf(0f) }
@@ -112,290 +144,397 @@ fun CallerOverlayContent(
                     )
                 }
         ) {
+            // Minimized Dynamic Island Capsule
             if (state.minimized) {
                 Surface(
                     onClick = onToggleMinimize,
-                    shape = RoundedCornerShape(24.dp),
-                    color = containerColor,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 6.dp,
+                    shape = CircleShape,
+                    color = Color(0xFF0E131D),
+                    border = BorderStroke(1.2.dp, animatedAccent.copy(alpha = 0.55f)),
+                    shadowElevation = 10.dp,
                     modifier = Modifier.align(Alignment.CenterEnd)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = if (isSpam) Icons.Rounded.Warning else Icons.Rounded.Waves,
-                            contentDescription = null,
-                            tint = onContainerColor,
-                            modifier = Modifier.size(18.dp)
+                        CallerAvatar(
+                            displayName = profile?.displayName ?: state.rawNumber,
+                            isSpam = isSpam,
+                            isVerified = isBusiness,
+                            photoUri = if (settings.overlayShowAvatar) profile?.avatarUrl?.takeIf { it.isNotBlank() } else null,
+                            tint = animatedAccent,
+                            size = 28.dp
                         )
                         Text(
                             text = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
                             color = onContainerColor,
                             style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(animatedAccent)
                         )
                     }
                 }
                 return@Box
             }
 
+            // Full Contact-Poster Floating Call Stage
             Surface(
                 onClick = { if (settings.overlayTapToDismiss) onDismiss() },
-                shape = style.cardShape,
-                color = containerColor,
-                border = BorderStroke(1.dp, accentTint.copy(alpha = 0.42f)),
-                tonalElevation = if (style.ultraLite) 0.dp else 6.dp,
-                shadowElevation = if (style.ultraLite) 0.dp else 10.dp,
+                shape = RoundedCornerShape(30.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.1.dp, animatedAccent.copy(alpha = 0.48f)),
+                shadowElevation = if (style.ultraLite) 0.dp else 14.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.linearGradient(listOf(topGradientStart, bottomGradientEnd)))
                 ) {
-                    // Header row: Brand badge + Call State + Source + Dismiss/Minimize
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    // Decorative subtle geometric wave arcs in Canvas (pure vector, zero blur)
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val origin = Offset(size.width * 0.88f, size.height * 0.16f)
+                        listOf(0.28f, 0.48f, 0.68f).forEachIndexed { idx, factor ->
+                            drawCircle(
+                                color = animatedAccent.copy(alpha = 0.08f - idx * 0.02f),
+                                radius = size.width * factor,
+                                center = origin,
+                                style = Stroke(width = 1.4.dp.toPx())
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Top Dynamic-Island Style Pill Bar
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = onContainerColor.copy(alpha = 0.14f)
+                                color = Color.Black.copy(alpha = 0.35f),
+                                border = BorderStroke(0.75.dp, animatedAccent.copy(alpha = 0.35f))
                             ) {
-                                Icon(
-                                    imageVector = when {
-                                        isSpam -> Icons.Rounded.GppBad
-                                        isBusiness -> Icons.Rounded.Verified
-                                        else -> Icons.Rounded.Waves
-                                    },
-                                    contentDescription = null,
-                                    tint = onContainerColor,
-                                    modifier = Modifier
-                                        .padding(5.dp)
-                                        .size(15.dp)
-                                )
-                            }
-                            Text(
-                                text = buildString {
-                                    append(if (state.isOutgoing) "OUTGOING" else "INCOMING")
-                                    profile?.source?.let { append(" • ${it.label}") }
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = onContainerColor.copy(alpha = 0.8f),
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onToggleMinimize,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.UnfoldLess,
-                                    contentDescription = "Minimize",
-                                    tint = onContainerColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Dismiss",
-                                    tint = onContainerColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Caller Name + Number
-                    if (state.isLoading && profile == null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.65f)
-                                    .height(20.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(onContainerColor.copy(alpha = 0.18f))
-                            )
-                            Text(
-                                text = PhoneNormalizer.formatDisplay(state.rawNumber),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = onContainerColor.copy(alpha = 0.8f)
-                            )
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = onContainerColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (profile?.isVerified == true) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Verified,
-                                        contentDescription = "Verified",
-                                        tint = onContainerColor,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            if (!profile?.altName.isNullOrBlank() && settings.overlayStyle != CallOverlayStyle.COMPACT) {
-                                Text(
-                                    text = profile!!.altName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = onContainerColor.copy(alpha = 0.85f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            Text(
-                                text = PhoneNormalizer.formatDisplay(state.rawNumber),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = onContainerColor.copy(alpha = 0.85f)
-                            )
-                        }
-                    }
-
-                    // Carrier / Location + Spam Risk Gauge (Standard & Detailed)
-                    if (settings.overlayStyle != CallOverlayStyle.COMPACT && profile != null) {
-                        if (settings.overlayShowCarrierLocation && (profile.carrier.isNotBlank() || profile.region.isNotBlank())) {
-                            val meta = listOfNotNull(
-                                profile.carrier.takeIf { it.isNotBlank() },
-                                profile.region.takeIf { it.isNotBlank() },
-                                profile.numberType.takeIf { it != NumberType.UNKNOWN }?.label
-                            ).joinToString(" • ")
-                            Text(
-                                text = meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = onContainerColor.copy(alpha = 0.8f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        if (settings.overlayShowSpamMeter && (profile.spamScore > 0 || isSpam || isSuspected)) {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    // Live animated equalizer pulse bars
+                                    LiveEqualizerBars(accent = animatedAccent, phase = ringPhase, ultraLite = style.ultraLite)
                                     Text(
-                                        text = when {
-                                            isSpam -> "HIGH SPAM RISK (${profile.spamScore}/10)"
-                                            isSuspected -> "SUSPECTED SPAM (${profile.spamScore}/10)"
-                                            else -> "Risk Score ${profile.spamScore}/10"
+                                        text = buildString {
+                                            append(if (state.isOutgoing) "OUTGOING" else "INCOMING")
+                                            profile?.source?.let { append(" · ${it.label}") }
                                         },
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = onContainerColor
                                     )
-                                    if (profile.spamReportsCount > 0) {
-                                        Text(
-                                            text = "${profile.spamReportsCount} reports",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = onContainerColor.copy(alpha = 0.85f)
-                                        )
+                                }
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Surface(
+                                    onClick = onToggleMinimize,
+                                    shape = CircleShape,
+                                    color = onContainerColor.copy(alpha = 0.12f),
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.UnfoldLess, "Minimize", tint = onContainerColor, modifier = Modifier.size(16.dp))
                                     }
                                 }
-                                SpamRiskBar(
-                                    score = profile.spamScore,
-                                    barColor = accentTint,
-                                    trackColor = onContainerColor.copy(alpha = 0.16f)
-                                )
+                                Surface(
+                                    onClick = onDismiss,
+                                    shape = CircleShape,
+                                    color = onContainerColor.copy(alpha = 0.12f),
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Close, "Dismiss", tint = onContainerColor, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
                         }
 
-                        // Tags & Custom Note in Detailed mode
-                        if (settings.overlayStyle == CallOverlayStyle.DETAILED) {
-                            if (profile.customNote.isNotBlank()) {
-                                Text(
-                                    text = "Note: ${profile.customNote}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = onContainerColor,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                        // Hero Poster Identity Row: Pulsing Avatar Ring + Bold Display Name
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                                if (!style.ultraLite) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val maxR = size.minDimension / 2f
+                                        val r = (maxR * 0.72f) + (maxR * 0.28f * ringPhase)
+                                        drawCircle(
+                                            color = animatedAccent.copy(alpha = (1f - ringPhase) * 0.45f),
+                                            radius = r,
+                                            style = Stroke(width = 2.dp.toPx())
+                                        )
+                                    }
+                                }
+                                CallerAvatar(
+                                    displayName = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
+                                    isSpam = isSpam,
+                                    isVerified = isBusiness,
+                                    photoUri = if (settings.overlayShowAvatar) profile?.avatarUrl?.takeIf { it.isNotBlank() } else null,
+                                    tint = animatedAccent,
+                                    size = 58.dp
                                 )
                             }
-                            if (profile.tags.isNotEmpty()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    profile.tags.take(3).forEach { tag ->
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = onContainerColor.copy(alpha = 0.14f)
+
+                            if (state.isLoading && profile == null) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.75f)
+                                            .height(22.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(onContainerColor.copy(alpha = 0.18f))
+                                    )
+                                    Text(
+                                        text = PhoneNormalizer.formatDisplay(state.rawNumber),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = onContainerColor.copy(alpha = 0.85f)
+                                    )
+                                }
+                            } else {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = profile?.displayName ?: PhoneNormalizer.formatDisplay(state.rawNumber),
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = onContainerColor,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (profile?.isVerified == true) {
+                                            Icon(Icons.Rounded.Verified, "Verified", tint = animatedAccent, modifier = Modifier.size(19.dp))
+                                        }
+                                    }
+
+                                    if (!profile?.altName.isNullOrBlank() && settings.overlayStyle != CallOverlayStyle.COMPACT) {
+                                        Text(
+                                            text = profile!!.altName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = onContainerColor.copy(alpha = 0.82f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    Text(
+                                        text = PhoneNormalizer.formatDisplay(state.rawNumber),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = onContainerColor.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Metadata Pills + Spam Meter (Standard & Detailed)
+                        if (settings.overlayStyle != CallOverlayStyle.COMPACT && profile != null) {
+                            if (settings.overlayShowCarrierLocation && (profile.carrier.isNotBlank() || profile.region.isNotBlank())) {
+                                val meta = listOfNotNull(
+                                    profile.carrier.takeIf { it.isNotBlank() },
+                                    profile.region.takeIf { it.isNotBlank() },
+                                    profile.numberType.takeIf { it != NumberType.UNKNOWN }?.label
+                                ).joinToString(" · ")
+                                Surface(
+                                    shape = CircleShape,
+                                    color = onContainerColor.copy(alpha = 0.08f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.LocationOn, null, tint = animatedAccent, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = onContainerColor.copy(alpha = 0.9f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (settings.overlayShowSpamMeter && (profile.spamScore > 0 || isSpam || isSuspected)) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.Black.copy(alpha = 0.28f),
+                                    border = BorderStroke(0.75.dp, animatedAccent.copy(alpha = 0.25f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = tag,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = onContainerColor,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                text = when {
+                                                    isSpam -> "HIGH SPAM RISK · ${profile.spamScore}/10"
+                                                    isSuspected -> "SUSPECTED SPAM · ${profile.spamScore}/10"
+                                                    else -> "Risk Score · ${profile.spamScore}/10"
+                                                },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = animatedAccent
                                             )
+                                            if (profile.spamReportsCount > 0) {
+                                                Text(
+                                                    text = "${profile.spamReportsCount} reports",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = onContainerColor.copy(alpha = 0.78f)
+                                                )
+                                            }
+                                        }
+                                        SpamRiskBar(
+                                            score = profile.spamScore,
+                                            barColor = animatedAccent,
+                                            trackColor = onContainerColor.copy(alpha = 0.16f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (settings.overlayStyle == CallOverlayStyle.DETAILED) {
+                                if (profile.customNote.isNotBlank()) {
+                                    Text(
+                                        text = "Note: ${profile.customNote}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = onContainerColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (profile.tags.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        profile.tags.take(3).forEach { tag ->
+                                            Surface(shape = CircleShape, color = onContainerColor.copy(alpha = 0.12f)) {
+                                                Text(
+                                                    text = tag,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = onContainerColor,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    // Compact Mini-Actions
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (!state.isOutgoing) {
-                            FilledTonalButton(
-                                onClick = onSilenceRinger,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                modifier = Modifier.height(32.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Silence", style = MaterialTheme.typography.labelMedium)
+                        // Bottom Tactile Action Pill Bar
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!state.isOutgoing) {
+                                Surface(
+                                    onClick = onSilenceRinger,
+                                    shape = CircleShape,
+                                    color = onContainerColor.copy(alpha = 0.12f),
+                                    border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, tint = onContainerColor, modifier = Modifier.size(15.dp))
+                                        Text("Silence", style = MaterialTheme.typography.labelMedium, color = onContainerColor)
+                                    }
+                                }
                             }
-                        }
-                        FilledTonalButton(
-                            onClick = { onCopyNumber(state.rawNumber) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Copy", style = MaterialTheme.typography.labelMedium)
-                        }
-                        Spacer(Modifier.weight(1f))
-                        TextButton(
-                            onClick = onDismiss,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Text("Dismiss", color = onContainerColor, style = MaterialTheme.typography.labelMedium)
+                            Surface(
+                                onClick = { onCopyNumber(state.rawNumber) },
+                                shape = CircleShape,
+                                color = onContainerColor.copy(alpha = 0.12f),
+                                border = BorderStroke(0.75.dp, onContainerColor.copy(alpha = 0.18f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, null, tint = onContainerColor, modifier = Modifier.size(15.dp))
+                                    Text("Copy", style = MaterialTheme.typography.labelMedium, color = onContainerColor)
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Surface(
+                                onClick = onDismiss,
+                                shape = CircleShape,
+                                color = animatedAccent.copy(alpha = 0.22f)
+                            ) {
+                                Text(
+                                    text = "Hide",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = onContainerColor,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LiveEqualizerBars(accent: Color, phase: Float, ultraLite: Boolean) {
+    val heights = if (ultraLite) {
+        listOf(0.55f, 0.9f, 0.65f)
+    } else {
+        listOf(
+            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin((phase * Math.PI).toFloat())),
+            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(((phase + 0.33f) * Math.PI).toFloat())),
+            0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(((phase + 0.66f) * Math.PI).toFloat()))
+        )
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.height(12.dp)
+    ) {
+        heights.forEach { h ->
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .fillMaxHeight(h)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
         }
     }
 }

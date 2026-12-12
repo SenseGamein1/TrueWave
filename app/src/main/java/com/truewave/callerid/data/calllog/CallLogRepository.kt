@@ -20,6 +20,11 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class ContactLookupInfo(
+    val displayName: String? = null,
+    val photoUri: String? = null
+)
+
 @Singleton
 class CallLogRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -33,8 +38,8 @@ class CallLogRepository @Inject constructor(
     fun hasContactsPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
-    suspend fun findContactName(rawNumber: String?): String? = withContext(Dispatchers.IO) {
-        if (rawNumber.isNullOrBlank() || !hasContactsPermission()) return@withContext null
+    suspend fun findContactInfo(rawNumber: String?): ContactLookupInfo = withContext(Dispatchers.IO) {
+        if (rawNumber.isNullOrBlank() || !hasContactsPermission()) return@withContext ContactLookupInfo()
         try {
             val lookupUri = Uri.withAppendedPath(
                 ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
@@ -42,33 +47,43 @@ class CallLogRepository @Inject constructor(
             )
             context.contentResolver.query(
                 lookupUri,
-                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                arrayOf(
+                    ContactsContract.PhoneLookup.DISPLAY_NAME,
+                    ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI
+                ),
                 null,
                 null,
                 null
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
-                    return@withContext cursor.getString(0)?.takeIf { it.isNotBlank() }
+                    val name = cursor.getString(0)?.takeIf { it.isNotBlank() }
+                    val photo = cursor.getString(1)?.takeIf { it.isNotBlank() }
+                    return@withContext ContactLookupInfo(name, photo)
                 }
             }
-            null
+            ContactLookupInfo()
         } catch (_: SecurityException) {
-            null
+            ContactLookupInfo()
         } catch (_: Exception) {
-            null
+            ContactLookupInfo()
         }
     }
+
+    suspend fun findContactName(rawNumber: String?): String? = findContactInfo(rawNumber).displayName
 
     suspend fun loadRecentCalls(limit: Int = 120): List<RecentCallItem> = withContext(Dispatchers.IO) {
         if (!hasCallLogPermission()) return@withContext emptyList()
         val settings = settingsRepository.current()
         val simSlotMap = buildSimSlotMap()
         val items = mutableListOf<RecentCallItem>()
+        val photoCache = HashMap<String, String?>()
+        val contactsAllowed = hasContactsPermission()
 
         val projection = arrayOf(
             CallLog.Calls._ID,
             CallLog.Calls.NUMBER,
             CallLog.Calls.CACHED_NAME,
+            CallLog.Calls.CACHED_PHOTO_URI,
             CallLog.Calls.TYPE,
             CallLog.Calls.DATE,
             CallLog.Calls.DURATION,
@@ -86,6 +101,7 @@ class CallLogRepository @Inject constructor(
                 val idIdx = cursor.getColumnIndex(CallLog.Calls._ID)
                 val numIdx = cursor.getColumnIndex(CallLog.Calls.NUMBER)
                 val nameIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_NAME)
+                val photoIdx = cursor.getColumnIndex(CallLog.Calls.CACHED_PHOTO_URI)
                 val typeIdx = cursor.getColumnIndex(CallLog.Calls.TYPE)
                 val dateIdx = cursor.getColumnIndex(CallLog.Calls.DATE)
                 val durIdx = cursor.getColumnIndex(CallLog.Calls.DURATION)
@@ -96,12 +112,19 @@ class CallLogRepository @Inject constructor(
                     val id = if (idIdx >= 0) cursor.getLong(idIdx) else count.toLong()
                     val rawNumber = if (numIdx >= 0) cursor.getString(numIdx).orEmpty() else ""
                     val cachedContact = if (nameIdx >= 0) cursor.getString(nameIdx) else null
+                    var photoUri = if (photoIdx >= 0) cursor.getString(photoIdx)?.takeIf { it.isNotBlank() } else null
                     val type = if (typeIdx >= 0) cursor.getInt(typeIdx) else CallLog.Calls.INCOMING_TYPE
                     val dateMs = if (dateIdx >= 0) cursor.getLong(dateIdx) else 0L
                     val durationSec = if (durIdx >= 0) cursor.getLong(durIdx) else 0L
                     val phoneAccountId = if (accIdx >= 0) cursor.getString(accIdx).orEmpty() else ""
 
                     val normalized = PhoneNormalizer.normalize(rawNumber, settings.defaultCountryCode)
+                    if (photoUri == null && contactsAllowed && normalized.isNotEmpty() && !cachedContact.isNullOrBlank()) {
+                        photoUri = photoCache.getOrPut(normalized) {
+                            findContactInfoSync(rawNumber)?.photoUri
+                        }
+                    }
+
                     val direction = when (type) {
                         CallLog.Calls.INCOMING_TYPE -> CallDirection.INCOMING
                         CallLog.Calls.OUTGOING_TYPE -> CallDirection.OUTGOING
@@ -121,6 +144,7 @@ class CallLogRepository @Inject constructor(
                         rawNumber = rawNumber,
                         normalizedNumber = normalized,
                         contactName = cachedContact?.takeIf { it.isNotBlank() },
+                        contactPhotoUri = photoUri ?: cachedProfile?.avatarUrl?.takeIf { it.isNotBlank() },
                         direction = direction,
                         timestampMs = dateMs,
                         durationSec = durationSec,
@@ -137,6 +161,36 @@ class CallLogRepository @Inject constructor(
         }
 
         items
+    }
+
+    private fun findContactInfoSync(rawNumber: String): ContactLookupInfo? {
+        return try {
+            val lookupUri = Uri.withAppendedPath(
+                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                Uri.encode(rawNumber)
+            )
+            context.contentResolver.query(
+                lookupUri,
+                arrayOf(
+                    ContactsContract.PhoneLookup.DISPLAY_NAME,
+                    ContactsContract.PhoneLookup.PHOTO_THUMBNAIL_URI
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    ContactLookupInfo(
+                        displayName = cursor.getString(0)?.takeIf { it.isNotBlank() },
+                        photoUri = cursor.getString(1)?.takeIf { it.isNotBlank() }
+                    )
+                } else null
+            }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun buildSimSlotMap(): Map<String, Int> {

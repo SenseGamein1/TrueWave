@@ -280,7 +280,12 @@ class MainViewModel @Inject constructor(
                 forceRefresh = true
             )
             _recents.value = _recents.value.map {
-                if (it.id == item.id || it.normalizedNumber == item.normalizedNumber) it.copy(profile = profile) else it
+                if (it.id == item.id || it.normalizedNumber == item.normalizedNumber) {
+                    it.copy(
+                        profile = profile,
+                        contactPhotoUri = it.contactPhotoUri ?: profile.avatarUrl.takeIf { url -> url.isNotBlank() }
+                    )
+                } else it
             }
         }
     }
@@ -297,7 +302,12 @@ class MainViewModel @Inject constructor(
                 for (item in unknowns) {
                     val resolved = lookupRepository.lookupFull(item.rawNumber, item.contactName)
                     _recents.value = _recents.value.map {
-                        if (it.normalizedNumber == item.normalizedNumber) it.copy(profile = resolved) else it
+                        if (it.normalizedNumber == item.normalizedNumber) {
+                            it.copy(
+                                profile = resolved,
+                                contactPhotoUri = it.contactPhotoUri ?: resolved.avatarUrl.takeIf { url -> url.isNotBlank() }
+                            )
+                        } else it
                     }
                     delay(250L)
                 }
@@ -310,16 +320,18 @@ class MainViewModel @Inject constructor(
 
     fun openCallDetail(item: RecentCallItem) {
         viewModelScope.launch {
-            val profile = item.profile ?: lookupRepository.lookupFull(item.rawNumber, item.contactName)
-            _selectedCallProfile.value = profile
+            val base = item.profile ?: lookupRepository.lookupFull(item.rawNumber, item.contactName)
+            val mergedPhoto = base.avatarUrl.ifBlank { item.contactPhotoUri.orEmpty() }
+            _selectedCallProfile.value = base.copy(avatarUrl = mergedPhoto)
         }
     }
 
     fun openProfileByNumber(rawNumber: String) {
         viewModelScope.launch {
-            val contact = callLogRepository.findContactName(rawNumber)
-            val profile = lookupRepository.lookupFull(rawNumber, contact)
-            _selectedCallProfile.value = profile
+            val contact = callLogRepository.findContactInfo(rawNumber)
+            val profile = lookupRepository.lookupFull(rawNumber, contact.displayName)
+            val mergedPhoto = profile.avatarUrl.ifBlank { contact.photoUri.orEmpty() }
+            _selectedCallProfile.value = profile.copy(avatarUrl = mergedPhoto)
         }
     }
 
@@ -329,10 +341,11 @@ class MainViewModel @Inject constructor(
 
     fun refreshProfileDetail(normalizedNumber: String) {
         viewModelScope.launch {
-            val contact = callLogRepository.findContactName(normalizedNumber)
-            val profile = lookupRepository.lookupFull(normalizedNumber, contact, forceRefresh = true)
-            _selectedCallProfile.value = profile
-            _searchResult.value = if (_searchResult.value?.normalizedNumber == normalizedNumber) profile else _searchResult.value
+            val contact = callLogRepository.findContactInfo(normalizedNumber)
+            val profile = lookupRepository.lookupFull(normalizedNumber, contact.displayName, forceRefresh = true)
+            val merged = profile.copy(avatarUrl = profile.avatarUrl.ifBlank { contact.photoUri.orEmpty() })
+            _selectedCallProfile.value = merged
+            _searchResult.value = if (_searchResult.value?.normalizedNumber == normalizedNumber) merged else _searchResult.value
             refreshRecents()
         }
     }
@@ -348,14 +361,16 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isSearching.value = true
             try {
-                val contact = callLogRepository.findContactName(clean)
+                val contact = callLogRepository.findContactInfo(clean)
                 val profile = lookupRepository.lookupFull(
                     rawNumber = clean,
-                    contactName = contact,
+                    contactName = contact.displayName,
                     forceRefresh = forceRefresh,
                     recordSearchHistory = true
                 )
-                _searchResult.value = profile
+                _searchResult.value = profile.copy(
+                    avatarUrl = profile.avatarUrl.ifBlank { contact.photoUri.orEmpty() }
+                )
             } finally {
                 _isSearching.value = false
             }

@@ -50,9 +50,12 @@ class CallCoordinator @Inject constructor(
                 scope.launch {
                     val settings = settingsRepository.current()
                     if (!settings.overlayIncomingEnabled) return@launch
-                    val contactName = callLogRepository.findContactName(num)
+                    val contactInfo = callLogRepository.findContactInfo(num)
+                    val contactName = contactInfo.displayName
                     if (settings.overlaySkipSavedContacts && !contactName.isNullOrBlank()) return@launch
-                    val cached = lookupRepository.lookupCachedOnly(num, contactName)
+                    val cached = lookupRepository.lookupCachedOnly(num, contactName)?.let {
+                        it.copy(avatarUrl = it.avatarUrl.ifBlank { contactInfo.photoUri.orEmpty() })
+                    }
                     overlayManager.showOrUpdate(
                         rawNumber = num,
                         isOutgoing = false,
@@ -61,7 +64,7 @@ class CallCoordinator @Inject constructor(
                     )
                     if (cached == null || cached.source == LookupSource.UNKNOWN) {
                         val resolved = lookupRepository.lookupFull(num, contactName)
-                        overlayManager.updateProfile(resolved)
+                        overlayManager.updateProfile(resolved.copy(avatarUrl = resolved.avatarUrl.ifBlank { contactInfo.photoUri.orEmpty() }))
                     }
                 }
             }
@@ -71,9 +74,12 @@ class CallCoordinator @Inject constructor(
                 scope.launch {
                     val settings = settingsRepository.current()
                     if (settings.overlayOutgoingEnabled && num.isNotBlank()) {
-                        val contactName = callLogRepository.findContactName(num)
+                        val contactInfo = callLogRepository.findContactInfo(num)
+                        val contactName = contactInfo.displayName
                         if (settings.overlaySkipSavedContacts && !contactName.isNullOrBlank()) return@launch
-                        val cached = lookupRepository.lookupCachedOnly(num, contactName)
+                        val cached = lookupRepository.lookupCachedOnly(num, contactName)?.let {
+                            it.copy(avatarUrl = it.avatarUrl.ifBlank { contactInfo.photoUri.orEmpty() })
+                        }
                         overlayManager.showOrUpdate(
                             rawNumber = num,
                             isOutgoing = true,
@@ -81,7 +87,7 @@ class CallCoordinator @Inject constructor(
                             profile = cached
                         )
                         val resolved = lookupRepository.lookupFull(num, contactName)
-                        overlayManager.updateProfile(resolved)
+                        overlayManager.updateProfile(resolved.copy(avatarUrl = resolved.avatarUrl.ifBlank { contactInfo.photoUri.orEmpty() }))
                     }
                 }
             }

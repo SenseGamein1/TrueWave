@@ -35,7 +35,8 @@ class TrueWaveCallScreeningService : CallScreeningService() {
 
         serviceScope.launch {
             val settings = settingsRepository.current()
-            val contactName = callLogRepository.findContactName(rawNumber)
+            val contactInfo = callLogRepository.findContactInfo(rawNumber)
+            val contactName = contactInfo.displayName
             val normalized = PhoneNormalizer.normalize(rawNumber, settings.defaultCountryCode)
 
             // 1. Evaluate synchronous-fast local rules (<50ms)
@@ -113,7 +114,7 @@ class TrueWaveCallScreeningService : CallScreeningService() {
                 )
 
                 val fullProfile = lookupRepository.lookupFull(displayRaw, contactName)
-                overlayManager.updateProfile(fullProfile)
+                overlayManager.updateProfile(fullProfile.copy(avatarUrl = fullProfile.avatarUrl.ifBlank { contactInfo.photoUri.orEmpty() }))
             }
         }
     }

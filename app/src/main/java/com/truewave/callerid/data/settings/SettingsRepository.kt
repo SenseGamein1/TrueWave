@@ -166,7 +166,7 @@ class SettingsRepository @Inject constructor(
             overlayAutoHideSeconds = p[Keys.OVERLAY_AUTO_HIDE_SEC] ?: 15,
             overlayShowCarrierLocation = p[Keys.OVERLAY_SHOW_CARRIER] ?: true,
             overlayShowSpamMeter = p[Keys.OVERLAY_SHOW_SPAM] ?: true,
-            overlayShowAvatar = p[Keys.OVERLAY_SHOW_AVATAR] ?: false,
+            overlayShowAvatar = p[Keys.OVERLAY_SHOW_AVATAR] ?: true,
             overlayTapToDismiss = p[Keys.OVERLAY_TAP_DISMISS] ?: true,
 
             postCallNotificationEnabled = p[Keys.POST_CALL_ENABLED] ?: true,

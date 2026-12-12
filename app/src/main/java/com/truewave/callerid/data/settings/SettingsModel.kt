@@ -34,7 +34,7 @@ data class TrueWaveSettings(
     val overlayAutoHideSeconds: Int = 15, // 0 = until hangup
     val overlayShowCarrierLocation: Boolean = true,
     val overlayShowSpamMeter: Boolean = true,
-    val overlayShowAvatar: Boolean = false,
+    val overlayShowAvatar: Boolean = true,
     val overlayTapToDismiss: Boolean = true,
 
     // Post-Call Notification (NEVER popups)

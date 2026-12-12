@@ -20,8 +20,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -181,18 +185,7 @@ class MainActivity : FragmentActivity() {
 
                 Scaffold(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
-                    contentWindowInsets = WindowInsets.safeDrawing,
-                    bottomBar = {
-                        TrueWavePillBottomBar(
-                            currentTab = currentTab,
-                            onSelect = { tab ->
-                                if (settings.hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                currentTab = tab
-                            }
-                        )
-                    }
+                    contentWindowInsets = WindowInsets.safeDrawing
                 ) { innerPadding ->
                     val isUltraLite = com.truewave.callerid.ui.theme.LocalUltraLiteMode.current
                     Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
@@ -237,37 +230,56 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
                         }
+
+                        // Floating Apple + Material 3 Expressive Capsule Dock
+                        TrueWaveFloatingCapsuleDock(
+                            currentTab = currentTab,
+                            onSelect = { tab ->
+                                if (settings.hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                currentTab = tab
+                            },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        )
                     }
                 }
 
-                // Rich Call Detail Bottom Sheet
+                // Rich Contact-Poster Call Detail Bottom Sheet
                 selectedProfile?.let { profile ->
                     ModalBottomSheet(onDismissRequest = { viewModel.closeCallDetail() }) {
-                        CallerProfileCard(
-                            profile = profile,
-                            spamThreshold = settings.spamScoreThreshold,
-                            onCall = { viewModel.dialNumber(profile.normalizedNumber) },
-                            onWhatsApp = { viewModel.openWhatsApp(profile.normalizedNumber) },
-                            onTelegram = { viewModel.openTelegram(profile.normalizedNumber) },
-                            onSms = { viewModel.sendSms(profile.normalizedNumber) },
-                            onSave = { viewModel.saveContact(profile.normalizedNumber, profile.displayName) },
-                            onCopy = { viewModel.copyNumber(profile.normalizedNumber) },
-                            onToggleBlock = {
-                                viewModel.saveCustomTag(profile.normalizedNumber, isBlocked = !profile.isBlocked)
-                            },
-                            onToggleVip = {
-                                viewModel.saveCustomTag(profile.normalizedNumber, isVip = !profile.isVip)
-                            },
-                            onToggleSpamOverride = { markSpam ->
-                                viewModel.saveCustomTag(profile.normalizedNumber, markedSpam = markSpam)
-                            },
-                            onSaveNote = { nick, note ->
-                                viewModel.saveCustomTag(profile.normalizedNumber, nickname = nick, note = note)
-                            },
-                            onRefresh = { viewModel.refreshProfileDetail(profile.normalizedNumber) },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        )
-                        Spacer(Modifier.height(16.dp))
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                        ) {
+                            CallerProfileCard(
+                                profile = profile,
+                                spamThreshold = settings.spamScoreThreshold,
+                                onCall = { viewModel.dialNumber(profile.normalizedNumber) },
+                                onWhatsApp = { viewModel.openWhatsApp(profile.normalizedNumber) },
+                                onTelegram = { viewModel.openTelegram(profile.normalizedNumber) },
+                                onSms = { viewModel.sendSms(profile.normalizedNumber) },
+                                onSave = { viewModel.saveContact(profile.normalizedNumber, profile.displayName) },
+                                onCopy = { viewModel.copyNumber(profile.normalizedNumber) },
+                                onToggleBlock = {
+                                    viewModel.saveCustomTag(profile.normalizedNumber, isBlocked = !profile.isBlocked)
+                                },
+                                onToggleVip = {
+                                    viewModel.saveCustomTag(profile.normalizedNumber, isVip = !profile.isVip)
+                                },
+                                onToggleSpamOverride = { markSpam ->
+                                    viewModel.saveCustomTag(profile.normalizedNumber, markedSpam = markSpam)
+                                },
+                                onSaveNote = { nick, note ->
+                                    viewModel.saveCustomTag(profile.normalizedNumber, nickname = nick, note = note)
+                                },
+                                onRefresh = { viewModel.refreshProfileDetail(profile.normalizedNumber) }
+                            )
+                            Spacer(Modifier.height(24.dp))
+                        }
                     }
                 }
 
@@ -354,32 +366,61 @@ class MainActivity : FragmentActivity() {
 }
 
 @Composable
-private fun TrueWavePillBottomBar(
+private fun TrueWaveFloatingCapsuleDock(
     currentTab: StartupTab,
-    onSelect: (StartupTab) -> Unit
+    onSelect: (StartupTab) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val items: List<Triple<StartupTab, ImageVector, String>> = listOf(
         Triple(StartupTab.RECENTS, Icons.Rounded.History, "Recents"),
-        Triple(StartupTab.SEARCH, Icons.Rounded.Search, "Search"),
+        Triple(StartupTab.SEARCH, Icons.Rounded.Search, "Lookup"),
         Triple(StartupTab.PROTECTION, Icons.Rounded.Shield, "Shield"),
         Triple(StartupTab.SETTINGS, Icons.Rounded.Tune, "Settings")
     )
-    Column {
-        HorizontalDivider(
-            thickness = 0.75.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 0.dp
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        shadowElevation = 8.dp,
+        tonalElevation = 4.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { (tab, icon, label) ->
-                NavigationBarItem(
-                    selected = currentTab == tab,
+                val selected = currentTab == tab
+                Surface(
                     onClick = { onSelect(tab) },
-                    icon = { Icon(icon, label) },
-                    label = { Text(label, style = MaterialTheme.typography.labelMedium) }
-                )
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        if (selected) {
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
     }

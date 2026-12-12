@@ -15,7 +15,7 @@
 
   <p>
     <a href="https://github.com/SenseGamein1/TrueWave/releases/latest">
-      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.18_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.19_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
     </a>
   </p>
   <sub>Universal Signed APK • Android 7.0 – 15 • Zero Ads • Zero Trackers</sub>
@@ -87,7 +87,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 | :--- | :---: | :---: |
 | **Ads, Subscriptions & Upsells** | **Zero (100% Free & Open-Source)** | Heavy banners, video ads & paywalls |
 | **Post-Call Experience** | **Clean Android Notification Only** | Intrusive full-screen popups & ad banners |
-| **APK Size** | **~3.18 MB (R8 Minified)** | 60 MB – 140 MB+ |
+| **APK Size** | **~3.19 MB (R8 Minified)** | 60 MB – 140 MB+ |
 | **2GB RAM Phone Smoothness** | **Locked 60fps + Ultra-Lite Mode** | Background bloat & persistent services |
 | **Blur / Heavy Shaders** | **Zero (Pure Material You Tonal Surfaces)** | Laggy overdraw & battery drain |
 | **Privacy & Token Encryption** | **Local Room Cache + Android Keystore AES-256-GCM** | Uploads your entire phonebook |
@@ -96,10 +96,12 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 
 ## Feature Breakdown
 
-- **Pre-Call Ringing Overlay Only:** Material You card pops *only* while ringing (plus optional outgoing toggle), never stalls incoming rings, and dismisses the instant the call ends.
-- **Notification-Only Post-Call Summary:** Shows Caller Name, Direction & Duration, Spam Status, Carrier/Region, and up to **3 customizable action buttons**.
+- **Contact-Poster & Dynamic-Island Ringing Overlay:** Material 3 Expressive floating card (`WindowManager`) pops *only* while ringing (plus optional outgoing toggle) — featuring a Contact-Poster diagonal gradient, decorative `Canvas` wave arcs, Dynamic-Island top status pill with live equalizer bars, pulsing concentric radar ring around real caller photos, spam gauge bar, and tactile action pills, dismissing the instant the call ends.
+- **Real Contact & Caller Profile Photos:** Loads real Android contact photo URIs (`content://`) and lookup avatar URLs (`https://`) with smooth crossfade onto Recents cards, Contact-Poster sheets, and the Pre-Call Ringing Overlay (with gradient monogram fallback).
+- **Floating Capsule Dock & Grouped Apple-Style UI:** Hovering capsule bottom navigation, date-grouped Recents with inset hairlines, Spotlight unified Search bar with circular quick numpad, 240° sweeping Shield Dial with 2x2 Bento stats and smooth Bezier spline analytics, and collapsible grouped Settings with colorful icon badges.
+- **Notification-Only Post-Call Summary:** Shows Caller Name, Direction & Duration, Spam Status, Carrier/Region, and up to **3 customizable action buttons** — zero post-call screen popups.
 - **Brutal Offline & Online Spam Shield:** Built-in Indian TRAI `+91140*` promotional auto-blocker (while tagging `+91160*` banking/service numbers), Neighbor Spoofing detector, Quiet Hours, Strict Focus Mode, VIP Allowlist, and Exact/Prefix/Contains/Wildcard/Regex rules.
-- **Theme Studio & Basic Lightweight Mode:** Switch in 1 tap between **Basic Lightweight** (flat crisp hairline borders, zero overdraw), **Expressive**, **Neo-Minimal**, and **TrueWave Signature** — with **Card Shape** (`Crisp`, `Balanced`, `Expressive`, `Soft Pill`), **Surface Style** (`Tonal Fill`, `Crisp Outline`, `Soft Elevated`), **Rich Gradient Hero Cards**, caller **Monogram Avatars**, full **HSL Accent** sliders, **24 preset palettes**, Dynamic Monet, Pure Black AMOLED, and a **Live Preview Card**.
+- **Theme Studio & Basic Lightweight Mode:** Switch in 1 tap between **Basic Lightweight**, **Expressive**, **Neo-Minimal**, and **TrueWave Signature** — with **Card Shape**, **Surface Style**, **Rich Gradient Hero Cards**, full **HSL Accent** sliders, **24 preset palettes**, Dynamic Monet, Pure Black AMOLED, and a **Live Preview Card**.
 - **Effortless Daily Controls:** Swipe right on any call to dial, swipe left for WhatsApp, search by **name or phone number**, jump straight to Quick Lookup via the FAB, tag callers in 1 tap (`Delivery`, `Bank`, `Work`, `Scam`), and toggle **Block Spam Calls** anytime in the Shield tab (starts cleanly OFF by default).
 - **Zero-Bloat Extras:** Jetpack Glance Home Widget, Android Quick Settings Tile, Biometric/PIN App Lock, Full JSON & Community CSV Backup/Import, and On-Demand GitHub Release Update Checker.
 

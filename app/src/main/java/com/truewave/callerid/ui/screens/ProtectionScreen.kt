@@ -10,7 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.*
@@ -18,12 +18,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,7 +31,7 @@ import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.RuleAction
 import com.truewave.callerid.domain.model.RuleMatchType
 import com.truewave.callerid.ui.MainViewModel
-import com.truewave.callerid.ui.components.TrueWaveCard
+import com.truewave.callerid.ui.components.*
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import java.text.SimpleDateFormat
 import java.util.*
@@ -43,6 +42,7 @@ fun ProtectionScreen(
     settings: TrueWaveSettings,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalTrueWaveThemeStyle.current
     val rules by viewModel.rules.collectAsState()
     val blockedTags by viewModel.blockedTags.collectAsState()
     val vipTags by viewModel.vipTags.collectAsState()
@@ -51,7 +51,7 @@ fun ProtectionScreen(
 
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showQuietHoursDialog by remember { mutableStateOf(false) }
-    var selectedSection by remember { mutableIntStateOf(0) } // 0=Shields, 1=Rules, 2=Lists & Log
+    var selectedSection by remember { mutableIntStateOf(0) }
 
     val exportCsvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -63,21 +63,27 @@ fun ProtectionScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "Spam Protection",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(
+                    text = "Spam Shield",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Offline rules, telemarketer defense & call analytics",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
-        // Block Spam Calls Hero Card
+        // 240-Degree Sweeping Shield Dial Hero Card
         item {
             val active = settings.masterSpamShieldEnabled
-            val style = LocalTrueWaveThemeStyle.current
             val heroStart = if (active) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (style.isDark) 0.72f else 0.85f)
             } else {
@@ -88,37 +94,63 @@ fun ProtectionScreen(
             } else {
                 MaterialTheme.colorScheme.surfaceContainerLow
             }
-            val heroBrush = if (style.useGradients && active) {
-                Brush.linearGradient(listOf(heroStart, heroEnd))
-            } else null
             val heroTint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            val enabledGuardsCount = listOf(
+                settings.autoRejectTopSpammers,
+                settings.autoSilenceSuspectedSpam,
+                settings.indianTelemarketer140Shield,
+                settings.blockPrivateHiddenNumbers,
+                settings.blockForeignNumbers,
+                settings.blockNeighborSpoofing,
+                settings.strictFocusMode,
+                settings.quietHoursEnabled
+            ).count { it }
+            val dialRatio = if (active) (0.35f + enabledGuardsCount * 0.08f).coerceAtMost(1f) else 0.12f
+            val sweepAngle by animateFloatAsState(
+                targetValue = 240f * dialRatio,
+                animationSpec = if (style.ultraLite) snap() else tween(700, easing = FastOutSlowInEasing),
+                label = "shieldDial"
+            )
+            val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+
             TrueWaveCard(
                 containerColor = heroStart,
-                backgroundBrush = heroBrush,
-                borderColor = if (active) heroTint.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant,
+                backgroundBrush = if (style.useGradients && active) Brush.linearGradient(listOf(heroStart, heroEnd)) else null,
+                borderColor = if (active) heroTint.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Box(modifier = Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawCircle(color = heroTint.copy(alpha = 0.14f))
-                                drawCircle(
-                                    color = heroTint.copy(alpha = 0.35f),
-                                    style = Stroke(width = 1.5.dp.toPx())
+                                val stroke = 6.5.dp.toPx()
+                                drawArc(
+                                    color = trackColor,
+                                    startAngle = 150f,
+                                    sweepAngle = 240f,
+                                    useCenter = false,
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                )
+                                drawArc(
+                                    color = heroTint,
+                                    startAngle = 150f,
+                                    sweepAngle = sweepAngle,
+                                    useCenter = false,
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
                                 )
                             }
                             Icon(
                                 imageVector = if (active) Icons.Rounded.VerifiedUser else Icons.Rounded.Shield,
                                 contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                                tint = heroTint
+                                tint = heroTint,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = if (active) "Block Spam Calls: ON" else "Block Spam Calls: OFF",
                                 style = MaterialTheme.typography.titleMedium,
@@ -126,14 +158,15 @@ fun ProtectionScreen(
                             )
                             Text(
                                 text = if (active) {
-                                    "Blocking spammers ≥${settings.spamScoreThreshold}/10 • ${rules.count { it.enabled }} active rules"
+                                    "Threshold ≥${settings.spamScoreThreshold}/10 · $enabledGuardsCount guards · ${rules.count { it.enabled }} rules"
                                 } else {
-                                    "Caller ID stays active • Turn on anytime to auto-block spam"
+                                    "Caller ID stays active · Flip on anytime to auto-block"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+
                         Switch(
                             checked = active,
                             onCheckedChange = { checked ->
@@ -144,28 +177,32 @@ fun ProtectionScreen(
 
                     // 1-Tap Sensitivity Presets
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            8 to "Relaxed (8+)",
-                            6 to "Balanced (6+)",
-                            4 to "Strict (4+)"
-                        ).forEach { (thresh, label) ->
-                            FilterChip(
-                                selected = settings.spamScoreThreshold == thresh,
+                        listOf(8 to "Relaxed (8+)", 6 to "Balanced (6+)", 4 to "Strict (4+)").forEach { (thresh, label) ->
+                            val selected = settings.spamScoreThreshold == thresh
+                            Surface(
                                 onClick = { viewModel.updateSettings { it.copy(spamScoreThreshold = thresh) } },
-                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
-                            )
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Pure Compose Canvas Call & Spam Insights Card
+        // Bento Metrics + Smooth Bezier Spline Insights Chart
         item {
-            CallInsightsCard(insights = insights, demoMode = settings.demoModeEnabled)
+            ProtectionBentoInsights(insights = insights, demoMode = settings.demoModeEnabled, activeRules = rules.count { it.enabled })
         }
 
-        // Section Tabs
+        // Segmented Pill Tabs
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 listOf("Shields", "Rules (${rules.size})", "Lists & Log").forEachIndexed { idx, title ->
@@ -183,74 +220,91 @@ fun ProtectionScreen(
         when (selectedSection) {
             0 -> {
                 item {
-                    TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ShieldToggleRow(
-                                title = "Auto-Reject Top Spammers",
-                                subtitle = "Reject calls scoring ≥${settings.spamScoreThreshold}/10",
-                                checked = settings.autoRejectTopSpammers,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoRejectTopSpammers = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Auto-Silence Suspected Spam",
-                                subtitle = "Mute ringtone for mid-risk telemarketers",
-                                checked = settings.autoSilenceSuspectedSpam,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoSilenceSuspectedSpam = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Indian +91140* Telemarketer Shield",
-                                subtitle = "Offline TRAI 140 promo auto-block (+91160* kept safe)",
-                                checked = settings.indianTelemarketer140Shield,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(indianTelemarketer140Shield = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Block Private / Hidden Numbers",
-                                subtitle = "Reject calls with withheld caller ID",
-                                checked = settings.blockPrivateHiddenNumbers,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockPrivateHiddenNumbers = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Block International Numbers",
-                                subtitle = "Block calls outside ${settings.defaultCountryCode}",
-                                checked = settings.blockForeignNumbers,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockForeignNumbers = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Neighbor Spoofing Blocker",
-                                subtitle = "Flag numbers mimicking your first 6 digits",
-                                checked = settings.blockNeighborSpoofing,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockNeighborSpoofing = v) } }
-                            )
-                            ShieldToggleRow(
-                                title = "Strict Focus Mode",
-                                subtitle = "Block all callers not saved in Contacts or VIP",
-                                checked = settings.strictFocusMode,
-                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(strictFocusMode = v) } }
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Scheduled Quiet Hours", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                    val startStr = formatMinuteOfDay(settings.quietHoursStartMinute)
-                                    val endStr = formatMinuteOfDay(settings.quietHoursEndMinute)
-                                    Text(
-                                        text = if (settings.quietHoursEnabled) "$startStr – $endStr (VIP allowed)" else "Off • Tap Schedule to set hours",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TextButton(onClick = { showQuietHoursDialog = true }) { Text("Schedule") }
-                                    Switch(
-                                        checked = settings.quietHoursEnabled,
-                                        onCheckedChange = { v -> viewModel.updateSettings { it.copy(quietHoursEnabled = v) } }
-                                    )
-                                }
+                    AppleGroupedSection(title = "Automated Call Guards") {
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.GppBad,
+                            badgeColor = Color(0xFFDC2626),
+                            title = "Auto-Reject Top Spammers",
+                            subtitle = "Reject calls scoring ≥${settings.spamScoreThreshold}/10",
+                            checked = settings.autoRejectTopSpammers,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoRejectTopSpammers = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.VolumeOff,
+                            badgeColor = Color(0xFFD97706),
+                            title = "Auto-Silence Suspected Spam",
+                            subtitle = "Mute ringtone for mid-risk telemarketers",
+                            checked = settings.autoSilenceSuspectedSpam,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoSilenceSuspectedSpam = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.Campaign,
+                            badgeColor = Color(0xFFEA580C),
+                            title = "Indian +91140* Telemarketer Shield",
+                            subtitle = "Offline TRAI 140 promo auto-block (+91160* kept safe)",
+                            checked = settings.indianTelemarketer140Shield,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(indianTelemarketer140Shield = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.VisibilityOff,
+                            badgeColor = Color(0xFF6366F1),
+                            title = "Block Private / Hidden Numbers",
+                            subtitle = "Reject calls with withheld caller ID",
+                            checked = settings.blockPrivateHiddenNumbers,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockPrivateHiddenNumbers = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.PublicOff,
+                            badgeColor = Color(0xFF0EA5E9),
+                            title = "Block International Numbers",
+                            subtitle = "Block calls outside ${settings.defaultCountryCode}",
+                            checked = settings.blockForeignNumbers,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockForeignNumbers = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.PhonelinkLock,
+                            badgeColor = Color(0xFF8B5CF6),
+                            title = "Neighbor Spoofing Blocker",
+                            subtitle = "Flag numbers mimicking your first 6 digits",
+                            checked = settings.blockNeighborSpoofing,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(blockNeighborSpoofing = v) } }
+                        )
+                        GroupedInsetDivider()
+                        ShieldGroupedSwitch(
+                            icon = Icons.Rounded.DoNotDisturbOn,
+                            badgeColor = Color(0xFFDB2777),
+                            title = "Strict Focus Mode",
+                            subtitle = "Block all callers not saved in Contacts or VIP",
+                            checked = settings.strictFocusMode,
+                            onCheckedChange = { v -> viewModel.updateSettings { it.copy(strictFocusMode = v) } }
+                        )
+                        GroupedInsetDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            SettingsIconBadge(Icons.Rounded.Bedtime, Color(0xFF4F46E5))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Scheduled Quiet Hours", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                val startStr = formatMinuteOfDay(settings.quietHoursStartMinute)
+                                val endStr = formatMinuteOfDay(settings.quietHoursEndMinute)
+                                Text(
+                                    text = if (settings.quietHoursEnabled) "$startStr – $endStr (VIP allowed)" else "Off · Tap Schedule",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                            TextButton(onClick = { showQuietHoursDialog = true }) { Text("Schedule") }
+                            Switch(
+                                checked = settings.quietHoursEnabled,
+                                onCheckedChange = { v -> viewModel.updateSettings { it.copy(quietHoursEnabled = v) } }
+                            )
                         }
                     }
                 }
@@ -258,31 +312,18 @@ fun ProtectionScreen(
 
             1 -> {
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { showAddRuleDialog = true },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { showAddRuleDialog = true }, modifier = Modifier.weight(1f), shape = CircleShape) {
                             Icon(Icons.Rounded.Add, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Add Rule")
                         }
-                        FilledTonalButton(
-                            onClick = { importSpamLauncher.launch(arrayOf("text/*", "application/json")) },
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
+                        FilledTonalButton(onClick = { importSpamLauncher.launch(arrayOf("text/*", "application/json")) }, shape = CircleShape) {
                             Icon(Icons.Rounded.FileUpload, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Import")
                         }
-                        FilledTonalButton(
-                            onClick = { exportCsvLauncher.launch("truewave-spam-list.csv") },
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
+                        FilledTonalButton(onClick = { exportCsvLauncher.launch("truewave-spam-list.csv") }, shape = CircleShape) {
                             Icon(Icons.Rounded.FileDownload, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Export")
@@ -294,11 +335,11 @@ fun ProtectionScreen(
                     item {
                         TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
                             Column(
-                                modifier = Modifier.padding(20.dp),
+                                modifier = Modifier.padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.Rule, null, modifier = Modifier.size(34.dp))
+                                Icon(Icons.AutoMirrored.Rounded.Rule, null, modifier = Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
                                 Text("No Custom Rules Yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
                                     "Create Exact, Prefix, Contains, Wildcard (*), or Regex rules for spam blocking or VIP allowlisting.",
@@ -309,36 +350,28 @@ fun ProtectionScreen(
                         }
                     }
                 } else {
-                    items(rules, key = { it.id }) { rule ->
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = rule.label.ifBlank { rule.pattern },
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
+                    item {
+                        AppleGroupedSection(title = "Active Screening Rules") {
+                            rules.forEachIndexed { idx, rule ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    SettingsIconBadge(
+                                        icon = if (rule.action == RuleAction.ALLOW_VIP.name) Icons.Rounded.Star else Icons.Rounded.RuleFolder,
+                                        badgeColor = if (rule.action == RuleAction.ALLOW_VIP.name) Color(0xFFF59E0B) else Color(0xFFDC2626)
                                     )
-                                    Text(
-                                        text = "${rule.matchType} • ${rule.pattern} • ${rule.action}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(rule.label.ifBlank { rule.pattern }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text("${rule.matchType} · ${rule.pattern} · ${rule.action}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = rule.enabled, onCheckedChange = { viewModel.toggleRule(rule.id, it) })
+                                    IconButton(onClick = { viewModel.deleteRule(rule.id) }) {
+                                        Icon(Icons.Rounded.DeleteOutline, "Delete")
+                                    }
                                 }
-                                Switch(
-                                    checked = rule.enabled,
-                                    onCheckedChange = { viewModel.toggleRule(rule.id, it) }
-                                )
-                                IconButton(onClick = { viewModel.deleteRule(rule.id) }) {
-                                    Icon(Icons.Rounded.DeleteOutline, "Delete")
-                                }
+                                if (idx < rules.lastIndex) GroupedInsetDivider()
                             }
                         }
                     }
@@ -347,95 +380,79 @@ fun ProtectionScreen(
 
             2 -> {
                 item {
-                    Text("VIP Allowlist (${vipTags.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                if (vipTags.isEmpty()) {
-                    item {
-                        Text(
-                            "No VIP numbers added yet. Open any caller profile to mark them VIP.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    items(vipTags, key = { "vip_${it.normalizedNumber}" }) { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(tag.customNickname.ifBlank { tag.normalizedNumber }, fontWeight = FontWeight.SemiBold)
-                                    Text(tag.normalizedNumber, style = MaterialTheme.typography.bodySmall)
+                    AppleGroupedSection(title = "VIP Allowlist (${vipTags.size})") {
+                        if (vipTags.isEmpty()) {
+                            Text(
+                                "No VIP numbers added yet. Open any caller profile to mark them VIP.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        } else {
+                            vipTags.forEachIndexed { idx, tag ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(tag.customNickname.ifBlank { tag.normalizedNumber }, fontWeight = FontWeight.SemiBold)
+                                        Text(tag.normalizedNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TextButton(onClick = { viewModel.saveCustomTag(tag.normalizedNumber, isVip = false) }) { Text("Remove") }
                                 }
-                                TextButton(onClick = { viewModel.saveCustomTag(tag.normalizedNumber, isVip = false) }) {
-                                    Text("Remove")
-                                }
+                                if (idx < vipTags.lastIndex) GroupedInsetDivider(startIndent = 14.dp)
                             }
                         }
                     }
                 }
 
                 item {
-                    Text("Blocked Numbers (${blockedTags.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                if (blockedTags.isEmpty()) {
-                    item {
-                        Text(
-                            "No individually blocked numbers yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    items(blockedTags, key = { "blk_${it.normalizedNumber}" }) { tag ->
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(tag.customNickname.ifBlank { tag.normalizedNumber }, fontWeight = FontWeight.SemiBold)
-                                    Text(tag.normalizedNumber, style = MaterialTheme.typography.bodySmall)
+                    AppleGroupedSection(title = "Blocked Numbers (${blockedTags.size})") {
+                        if (blockedTags.isEmpty()) {
+                            Text(
+                                "No individually blocked numbers yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        } else {
+                            blockedTags.forEachIndexed { idx, tag ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text(tag.customNickname.ifBlank { tag.normalizedNumber }, fontWeight = FontWeight.SemiBold)
+                                        Text(tag.normalizedNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    TextButton(onClick = { viewModel.saveCustomTag(tag.normalizedNumber, isBlocked = false) }) { Text("Unblock") }
                                 }
-                                TextButton(onClick = { viewModel.saveCustomTag(tag.normalizedNumber, isBlocked = false) }) {
-                                    Text("Unblock")
-                                }
+                                if (idx < blockedTags.lastIndex) GroupedInsetDivider(startIndent = 14.dp)
                             }
                         }
                     }
                 }
 
-                item {
-                    Text("Auto-Blocked Call Log (${blockedLog.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-                items(blockedLog.take(25), key = { "log_${it.id}" }) { log ->
-                    val ts = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(log.timestampMs))
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(log.displayLabel.ifBlank { log.normalizedNumber }, fontWeight = FontWeight.SemiBold)
-                                Text("${log.reason.ifBlank { "Spam" }} • $ts", style = MaterialTheme.typography.bodySmall)
+                if (blockedLog.isNotEmpty()) {
+                    item {
+                        AppleGroupedSection(title = "Auto-Blocked Log (${blockedLog.size})") {
+                            blockedLog.take(20).forEachIndexed { idx, log ->
+                                val ts = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(log.timestampMs))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(log.displayLabel.ifBlank { log.normalizedNumber }, fontWeight = FontWeight.SemiBold)
+                                        Text("${log.reason.ifBlank { "Spam" }} · $ts", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Icon(Icons.Rounded.Block, null, tint = style.semantic.spamAccent)
+                                }
+                                if (idx < blockedLog.take(20).lastIndex) GroupedInsetDivider(startIndent = 14.dp)
                             }
-                            Icon(Icons.Rounded.Block, null, tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -476,138 +493,115 @@ fun ProtectionScreen(
 }
 
 @Composable
-private fun CallInsightsCard(
+private fun ProtectionBentoInsights(
     insights: List<CallInsightEntity>,
-    demoMode: Boolean
+    demoMode: Boolean,
+    activeRules: Int
 ) {
+    val style = LocalTrueWaveThemeStyle.current
     val screened = if (insights.isNotEmpty()) insights.size else if (demoMode) 28 else 0
     val blocked = if (insights.isNotEmpty()) insights.count { it.wasBlocked } else if (demoMode) 9 else 0
     val cacheHits = if (insights.isNotEmpty()) insights.count { it.wasCacheHit } else if (demoMode) 24 else 0
     val cacheRate = if (screened > 0) (cacheHits * 100f / screened).toInt() else 100
 
-    val weeklyBars = remember(insights, demoMode) {
+    val weeklySeries = remember(insights, demoMode) {
         if (insights.isNotEmpty()) {
             val now = System.currentTimeMillis()
             val dayMs = 86_400_000L
             (6 downTo 0).map { d ->
                 val start = now - (d + 1) * dayMs
                 val end = now - d * dayMs
-                insights.count { it.timestampMs in start..end }.coerceAtLeast(1)
+                insights.count { it.timestampMs in start..end }
             }
         } else if (demoMode) {
             listOf(3, 5, 2, 7, 4, 6, 8)
         } else {
-            listOf(0, 0, 0, 0, 0, 0, 0)
+            listOf(0, 1, 0, 2, 1, 2, 1)
         }
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-    val errorColor = MaterialTheme.colorScheme.error
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 2x2 Bento Stat Grid
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BentoMetricTile(
+                label = "Screened",
+                value = screened.toString(),
+                accent = MaterialTheme.colorScheme.primary,
+                icon = Icons.Rounded.PhoneInTalk,
+                modifier = Modifier.weight(1f)
+            )
+            BentoMetricTile(
+                label = "Blocked",
+                value = blocked.toString(),
+                accent = style.semantic.spamAccent,
+                icon = Icons.Rounded.Block,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BentoMetricTile(
+                label = "Cache Hit",
+                value = "$cacheRate%",
+                accent = style.semantic.safeAccent,
+                icon = Icons.Rounded.Bolt,
+                modifier = Modifier.weight(1f)
+            )
+            BentoMetricTile(
+                label = "Custom Rules",
+                value = activeRules.toString(),
+                accent = Color(0xFF8B5CF6),
+                icon = Icons.AutoMirrored.Rounded.Rule,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-    TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Call & Spam Insights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("100% Local", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Pure Compose Canvas Ring Gauge for Cache Hit Rate
-                val style = LocalTrueWaveThemeStyle.current
-                val animatedSweep by animateFloatAsState(
-                    targetValue = 3.6f * cacheRate,
-                    animationSpec = if (style.ultraLite) snap() else tween(600, easing = FastOutSlowInEasing),
-                    label = "ringSweep"
+        TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("7-Day Call Activity", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("100% On-Device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                BezierInsightChart(
+                    values = weeklySeries,
+                    lineColor = MaterialTheme.colorScheme.primary,
+                    accentPointColor = style.semantic.spamAccent
                 )
-                Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 7.dp.toPx()
-                        drawArc(
-                            color = trackColor,
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            color = primary,
-                            startAngle = -90f,
-                            sweepAngle = animatedSweep,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$cacheRate%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("Hit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        InsightStat("Screened", screened.toString())
-                        InsightStat("Blocked", blocked.toString())
-                        InsightStat("Speed", "<5ms")
-                    }
-                    // Pure Compose Canvas 7-day rounded activity bars
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(34.dp)
-                    ) {
-                        val maxVal = (weeklyBars.maxOrNull() ?: 1).coerceAtLeast(1)
-                        val count = weeklyBars.size
-                        val spacing = 10.dp.toPx()
-                        val barWidth = ((size.width - spacing * (count - 1)) / count).coerceAtLeast(5f)
-                        weeklyBars.forEachIndexed { idx, value ->
-                            val ratio = value.toFloat() / maxVal.toFloat()
-                            val barH = (size.height * ratio).coerceAtLeast(6.dp.toPx())
-                            val x = idx * (barWidth + spacing)
-                            // Subtle track behind bar
-                            drawRoundRect(
-                                color = trackColor.copy(alpha = 0.5f),
-                                topLeft = Offset(x, 0f),
-                                size = Size(barWidth, size.height),
-                                cornerRadius = CornerRadius(12f, 12f)
-                            )
-                            drawRoundRect(
-                                color = if (idx == count - 1) errorColor else primary,
-                                topLeft = Offset(x, size.height - barH),
-                                size = Size(barWidth, barH),
-                                cornerRadius = CornerRadius(12f, 12f)
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
-                            Text(day, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun InsightStat(label: String, value: String) {
-    Column {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun BentoMetricTile(
+    label: String,
+    value: String,
+    accent: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    TrueWaveCard(modifier = modifier) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SettingsIconBadge(icon = icon, badgeColor = accent)
+            Column {
+                Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
 @Composable
-private fun ShieldToggleRow(
+private fun ShieldGroupedSwitch(
+    icon: ImageVector,
+    badgeColor: Color,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -616,11 +610,12 @@ private fun ShieldToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+        SettingsIconBadge(icon = icon, badgeColor = badgeColor)
+        Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -638,7 +633,6 @@ private fun AddRuleDialog(
     var label by remember { mutableStateOf("") }
     var matchType by remember { mutableStateOf(RuleMatchType.PREFIX) }
     var action by remember { mutableStateOf(RuleAction.BLOCK) }
-
     val regexInvalid = matchType == RuleMatchType.REGEX && pattern.isNotBlank() && !validateRegex(pattern)
 
     AlertDialog(
@@ -714,19 +708,9 @@ private fun QuietHoursDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Start Hour: ${formatMinuteOfDay(startHour * 60)}")
-                Slider(
-                    value = startHour.toFloat(),
-                    onValueChange = { startHour = it.toInt() },
-                    valueRange = 0f..23f,
-                    steps = 22
-                )
+                Slider(value = startHour.toFloat(), onValueChange = { startHour = it.toInt() }, valueRange = 0f..23f, steps = 22)
                 Text("End Hour: ${formatMinuteOfDay(endHour * 60)}")
-                Slider(
-                    value = endHour.toFloat(),
-                    onValueChange = { endHour = it.toInt() },
-                    valueRange = 0f..23f,
-                    steps = 22
-                )
+                Slider(value = endHour.toFloat(), onValueChange = { endHour = it.toInt() }, valueRange = 0f..23f, steps = 22)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

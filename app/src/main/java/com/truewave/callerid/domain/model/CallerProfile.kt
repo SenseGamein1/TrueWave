@@ -71,6 +71,7 @@ data class RecentCallItem(
     val rawNumber: String,
     val normalizedNumber: String,
     val contactName: String?,
+    val contactPhotoUri: String? = null,
     val direction: CallDirection,
     val timestampMs: Long,
     val durationSec: Long,
