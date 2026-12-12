@@ -37,6 +37,7 @@ class SettingsRepository @Inject constructor(
         val CORNER_PERSONALITY = stringPreferencesKey("corner_personality")
         val SURFACE_STYLE = stringPreferencesKey("surface_style")
         val SHOW_MONOGRAMS = booleanPreferencesKey("show_monograms")
+        val GRADIENT_HERO = booleanPreferencesKey("gradient_hero")
         val ULTRA_LITE = booleanPreferencesKey("ultra_lite")
         val LIST_DENSITY = stringPreferencesKey("list_density")
         val FONT_SCALE = floatPreferencesKey("font_scale")
@@ -98,6 +99,7 @@ class SettingsRepository @Inject constructor(
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val CACHE_TTL = stringPreferencesKey("cache_ttl")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val TOKEN_BANNER_DISMISSED = booleanPreferencesKey("token_banner_dismissed")
     }
 
     val settingsFlow: Flow<TrueWaveSettings> = context.settingsDataStore.data
@@ -148,6 +150,7 @@ class SettingsRepository @Inject constructor(
             cornerPersonality = enumOrDefault(p[Keys.CORNER_PERSONALITY], CornerPersonality.EXPRESSIVE),
             surfaceStyle = enumOrDefault(p[Keys.SURFACE_STYLE], SurfaceStyle.TONAL),
             showMonogramAvatars = p[Keys.SHOW_MONOGRAMS] ?: true,
+            gradientHeroCards = p[Keys.GRADIENT_HERO] ?: true,
             ultraLiteMode = p[Keys.ULTRA_LITE] ?: false,
             listDensity = enumOrDefault(p[Keys.LIST_DENSITY], ListDensity.COMFORTABLE),
             fontScale = p[Keys.FONT_SCALE] ?: 1.0f,
@@ -167,12 +170,12 @@ class SettingsRepository @Inject constructor(
             overlayTapToDismiss = p[Keys.OVERLAY_TAP_DISMISS] ?: true,
 
             postCallNotificationEnabled = p[Keys.POST_CALL_ENABLED] ?: true,
-            postCallUnknownOnly = p[Keys.POST_CALL_UNKNOWN_ONLY] ?: false,
+            postCallUnknownOnly = p[Keys.POST_CALL_UNKNOWN_ONLY] ?: true,
             postCallImportance = enumOrDefault(p[Keys.POST_CALL_IMPORTANCE], NotificationImportanceMode.SILENT),
             postCallAutoDismissMinutes = p[Keys.POST_CALL_DISMISS_MIN] ?: 0,
             postCallActions = parsedActions.take(3),
 
-            masterSpamShieldEnabled = p[Keys.MASTER_SHIELD] ?: true,
+            masterSpamShieldEnabled = p[Keys.MASTER_SHIELD] ?: false,
             autoRejectTopSpammers = p[Keys.AUTO_REJECT_TOP] ?: true,
             autoSilenceSuspectedSpam = p[Keys.AUTO_SILENCE_SUSPECTED] ?: false,
             blockPrivateHiddenNumbers = p[Keys.BLOCK_PRIVATE] ?: false,
@@ -197,7 +200,7 @@ class SettingsRepository @Inject constructor(
             defaultCountryCode = p[Keys.DEFAULT_COUNTRY_CODE] ?: "+91",
             networkTimeoutMs = p[Keys.NETWORK_TIMEOUT_MS] ?: 2500,
             wifiOnlyLookup = p[Keys.WIFI_ONLY] ?: false,
-            demoModeEnabled = p[Keys.DEMO_MODE] ?: true,
+            demoModeEnabled = p[Keys.DEMO_MODE] ?: false,
             webhookEnabled = p[Keys.WEBHOOK_ENABLED] ?: false,
             webhookUrlTemplate = p[Keys.WEBHOOK_URL] ?: "",
             webhookMethod = p[Keys.WEBHOOK_METHOD] ?: "GET",
@@ -208,7 +211,8 @@ class SettingsRepository @Inject constructor(
 
             appLockEnabled = p[Keys.APP_LOCK] ?: false,
             cacheTtl = enumOrDefault(p[Keys.CACHE_TTL], CacheTtlOption.DAYS_30),
-            onboardingCompleted = p[Keys.ONBOARDING_DONE] ?: false
+            onboardingCompleted = p[Keys.ONBOARDING_DONE] ?: false,
+            tokenBannerDismissed = p[Keys.TOKEN_BANNER_DISMISSED] ?: false
         )
     }
 
@@ -224,6 +228,7 @@ class SettingsRepository @Inject constructor(
         p[Keys.CORNER_PERSONALITY] = next.cornerPersonality.name
         p[Keys.SURFACE_STYLE] = next.surfaceStyle.name
         p[Keys.SHOW_MONOGRAMS] = next.showMonogramAvatars
+        p[Keys.GRADIENT_HERO] = next.gradientHeroCards
         p[Keys.ULTRA_LITE] = next.ultraLiteMode
         p[Keys.LIST_DENSITY] = next.listDensity.name
         p[Keys.FONT_SCALE] = next.fontScale
@@ -297,5 +302,6 @@ class SettingsRepository @Inject constructor(
         p[Keys.APP_LOCK] = next.appLockEnabled
         p[Keys.CACHE_TTL] = next.cacheTtl.name
         p[Keys.ONBOARDING_DONE] = next.onboardingCompleted
+        p[Keys.TOKEN_BANNER_DISMISSED] = next.tokenBannerDismissed
     }
 }

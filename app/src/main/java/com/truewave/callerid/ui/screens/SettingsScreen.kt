@@ -274,6 +274,10 @@ fun SettingsScreen(
                     viewModel.updateSettings { it.copy(showMonogramAvatars = v) }
                 }
 
+                SettingSwitch("Rich Gradient Hero Cards", "Subtle dual-tone gradients on hero banners", settings.gradientHeroCards) { v ->
+                    viewModel.updateSettings { it.copy(gradientHeroCards = v) }
+                }
+
                 SettingSwitch("Ultra-Lite Mode (2GB RAM)", "Disable extra shadows & animations for locked 60fps", settings.ultraLiteMode) { v ->
                     viewModel.updateSettings { it.copy(ultraLiteMode = v) }
                 }
@@ -685,17 +689,37 @@ fun SettingsScreen(
     }
 
     if (showTokenGuide) {
+        val termuxCmd = "pkg install nodejs -y && npm i -g truecallerjs && truecallerjs login && truecallerjs -i"
+        val pcCmd = "npx truecallerjs login && npx truecallerjs -i"
         AlertDialog(
             onDismissRequest = { showTokenGuide = false },
-            title = { Text("Truecaller installationId Guide") },
+            title = { Text("How to Get Truecaller installationId") },
             text = {
-                Text(
-                    "TrueWave works offline with Demo Mode and +91140* / Custom Rules without any account.\n\n" +
-                        "To enable live global lookups:\n" +
-                        "1. Obtain your personal installationId token via an open-source client (e.g. truecallerjs / py-truecaller).\n" +
-                        "2. Paste it into the Token field and tap Save Token.\n" +
-                        "3. TrueWave encrypts it locally using Android Keystore AES-256-GCM and never sends it anywhere else."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "TrueWave works out of the box with offline TRAI 140/160 rules & custom blocklists. To unlock global live Caller ID, generate your personal installationId key:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Option A: Directly on Android (Termux)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(termuxCmd, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { viewModel.copyNumber(termuxCmd) }) { Text("Copy Termux Command") }
+                        }
+                    }
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Option B: Windows / Mac / Linux (Node.js)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text(pcCmd, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { viewModel.copyNumber(pcCmd) }) { Text("Copy PC Command") }
+                        }
+                    }
+                    Text(
+                        "Verify your phone + OTP, copy the printed installationId, paste it in Settings, tap Save Token, then tap Test Connection. Stored locally with Android Keystore AES-256-GCM.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             },
             confirmButton = {
                 TextButton(onClick = { showTokenGuide = false }) { Text("Got It") }

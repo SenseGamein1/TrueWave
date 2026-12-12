@@ -1,5 +1,6 @@
 package com.truewave.callerid.ui.components
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,9 +13,12 @@ import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -26,21 +30,24 @@ import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 
 /**
  * Unified expressive card container that adapts automatically to SurfaceStyle
- * (Tonal Fill, Crisp Outline, Soft Elevated), CornerPersonality, and ThemeCharacter.
+ * (Tonal Fill, Crisp Outline, Soft Elevated), CornerPersonality, ThemeCharacter, and optional gradient Brush.
  */
 @Composable
 fun TrueWaveCard(
     modifier: Modifier = Modifier,
     containerColor: Color? = null,
     borderColor: Color? = null,
+    backgroundBrush: Brush? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val style = LocalTrueWaveThemeStyle.current
-    val resolvedContainer = containerColor ?: when (style.surfaceStyle) {
-        SurfaceStyle.TONAL -> MaterialTheme.colorScheme.surfaceContainerLow
-        SurfaceStyle.OUTLINED -> MaterialTheme.colorScheme.surface
-        SurfaceStyle.ELEVATED -> MaterialTheme.colorScheme.surfaceContainer
+    val resolvedContainer = when {
+        backgroundBrush != null -> Color.Transparent
+        containerColor != null -> containerColor
+        style.surfaceStyle == SurfaceStyle.TONAL -> MaterialTheme.colorScheme.surfaceContainerLow
+        style.surfaceStyle == SurfaceStyle.OUTLINED -> MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.surfaceContainer
     }
     val border: BorderStroke? = when {
         borderColor != null -> BorderStroke(1.dp, borderColor)
@@ -52,6 +59,7 @@ fun TrueWaveCard(
     }
     val tonalElevation = if (style.ultraLite || style.surfaceStyle != SurfaceStyle.ELEVATED) 0.dp else 3.dp
     val shadowElevation = if (style.ultraLite || style.surfaceStyle != SurfaceStyle.ELEVATED) 0.dp else 2.dp
+    val innerMod = if (backgroundBrush != null) Modifier.background(backgroundBrush) else Modifier
 
     if (onClick != null) {
         Surface(
@@ -63,7 +71,7 @@ fun TrueWaveCard(
             shadowElevation = shadowElevation,
             modifier = modifier
         ) {
-            Column(content = content)
+            Column(modifier = innerMod, content = content)
         }
     } else {
         Surface(
@@ -74,13 +82,13 @@ fun TrueWaveCard(
             shadowElevation = shadowElevation,
             modifier = modifier
         ) {
-            Column(content = content)
+            Column(modifier = innerMod, content = content)
         }
     }
 }
 
 /**
- * Clean, smooth rounded spam-risk pill meter (avoids Material 3's default trailing stop dot).
+ * Smooth animated rounded spam-risk pill meter (avoids Material 3's default trailing stop dot).
  */
 @Composable
 fun SpamRiskBar(
@@ -89,21 +97,70 @@ fun SpamRiskBar(
     trackColor: Color = barColor.copy(alpha = 0.18f),
     modifier: Modifier = Modifier
 ) {
-    val fraction = (score.coerceIn(0, 10) / 10f).coerceAtLeast(0.08f)
+    val style = LocalTrueWaveThemeStyle.current
+    val targetFraction = (score.coerceIn(0, 10) / 10f).coerceAtLeast(0.08f)
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (style.ultraLite) snap() else tween(450, easing = FastOutSlowInEasing),
+        label = "spamBar"
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(7.dp)
             .clip(RoundedCornerShape(50))
             .background(trackColor)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(fraction)
+                .fillMaxWidth(animatedFraction)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(50))
                 .background(barColor)
         )
+    }
+}
+
+/**
+ * Smooth shimmer loading placeholder card for live reverse lookups.
+ */
+@Composable
+fun ShimmerLookupCard(modifier: Modifier = Modifier) {
+    val style = LocalTrueWaveThemeStyle.current
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
+
+    val brush = if (style.ultraLite) {
+        Brush.linearGradient(listOf(base, base))
+    } else {
+        val transition = rememberInfiniteTransition(label = "shimmer")
+        val translate by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 900f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shimmerX"
+        )
+        Brush.linearGradient(
+            colors = listOf(base, highlight, base),
+            start = Offset(translate - 300f, 0f),
+            end = Offset(translate, 220f)
+        )
+    }
+
+    TrueWaveCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(brush))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.fillMaxWidth(0.65f).height(18.dp).clip(RoundedCornerShape(8.dp)).background(brush))
+                    Box(modifier = Modifier.fillMaxWidth(0.45f).height(13.dp).clip(RoundedCornerShape(6.dp)).background(brush))
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(36.dp).clip(style.pillShape).background(brush))
+        }
     }
 }
 

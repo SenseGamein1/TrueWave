@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.ui.MainViewModel
 import com.truewave.callerid.ui.components.CallerProfileCard
+import com.truewave.callerid.ui.components.ShimmerLookupCard
 import com.truewave.callerid.ui.components.TrueWaveCard
 import com.truewave.callerid.ui.theme.LocalTrueWaveThemeStyle
 import com.truewave.callerid.util.PhoneNormalizer
@@ -37,6 +38,17 @@ fun SearchScreen(
     val isSearching by viewModel.isSearching.collectAsState()
     val clipboardNumber by viewModel.clipboardNumber.collectAsState()
     val history by viewModel.searchHistory.collectAsState()
+    val cachedCallers by viewModel.cachedCallers.collectAsState()
+
+    val instantMatches = remember(query, cachedCallers) {
+        val q = query.trim()
+        if (q.length < 2) emptyList()
+        else cachedCallers.filter {
+            it.displayName.contains(q, ignoreCase = true) ||
+                it.normalizedNumber.contains(q, ignoreCase = true) ||
+                it.carrier.contains(q, ignoreCase = true)
+        }.take(5)
+    }
 
     var showNumpad by remember { mutableStateOf(false) }
     var ccDropdownExpanded by remember { mutableStateOf(false) }
@@ -147,7 +159,7 @@ fun SearchScreen(
                     TextField(
                         value = query,
                         onValueChange = { viewModel.setSearchQuery(it) },
-                        placeholder = { Text("Enter phone number...") },
+                        placeholder = { Text("Search name or phone number...") },
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -156,7 +168,7 @@ fun SearchScreen(
                             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
                         ),
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Phone,
+                            keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Search
                         ),
                         keyboardActions = KeyboardActions(onSearch = { viewModel.performSearch() }),
@@ -209,8 +221,38 @@ fun SearchScreen(
             }
         }
 
-        // Result Card
-        result?.let { profile ->
+        // Instant Local Matches as you type
+        if (instantMatches.isNotEmpty() && !isSearching) {
+            item {
+                TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Local Matches", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        instantMatches.forEach { entry ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.performSearch(entry.normalizedNumber) }
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(PhoneNormalizer.formatDisplay(entry.normalizedNumber), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Loading Shimmer OR Result Card
+        if (isSearching) {
+            item { ShimmerLookupCard() }
+        } else {
+            result?.let { profile ->
             item {
                 CallerProfileCard(
                     profile = profile,
@@ -236,6 +278,7 @@ fun SearchScreen(
                     onRefresh = { viewModel.performSearch(profile.normalizedNumber, forceRefresh = true) }
                 )
             }
+        }
         }
 
         // Quick Demo Shortcuts when Demo Mode is enabled and no active result
@@ -266,6 +309,26 @@ fun SearchScreen(
                                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(18.dp))
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Quick Tips in Real User Mode when idle
+        if (result == null && !settings.demoModeEnabled && instantMatches.isEmpty() && !isSearching) {
+            item {
+                TrueWaveCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Instant Lookup Ready", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (settings.truecallerInstallationId.isNotBlank() || settings.webhookEnabled) {
+                                "Paste or type any phone number or cached name above. Results are cached offline for 30 days."
+                            } else {
+                                "Offline TRAI 140/160 & region rules active. Add your Truecaller installationId in Settings for global name lookups."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

@@ -17,6 +17,7 @@ data class TrueWaveSettings(
     val cornerPersonality: CornerPersonality = CornerPersonality.EXPRESSIVE,
     val surfaceStyle: SurfaceStyle = SurfaceStyle.TONAL,
     val showMonogramAvatars: Boolean = true,
+    val gradientHeroCards: Boolean = true,
     val ultraLiteMode: Boolean = false,
     val listDensity: ListDensity = ListDensity.COMFORTABLE,
     val fontScale: Float = 1.0f,
@@ -38,7 +39,7 @@ data class TrueWaveSettings(
 
     // Post-Call Notification (NEVER popups)
     val postCallNotificationEnabled: Boolean = true,
-    val postCallUnknownOnly: Boolean = false,
+    val postCallUnknownOnly: Boolean = true,
     val postCallImportance: NotificationImportanceMode = NotificationImportanceMode.SILENT,
     val postCallAutoDismissMinutes: Int = 0, // 0 = persistent until swiped
     val postCallActions: List<PostCallAction> = listOf(
@@ -48,7 +49,7 @@ data class TrueWaveSettings(
     ),
 
     // Spam & Blocking
-    val masterSpamShieldEnabled: Boolean = true,
+    val masterSpamShieldEnabled: Boolean = false,
     val autoRejectTopSpammers: Boolean = true,
     val autoSilenceSuspectedSpam: Boolean = false,
     val blockPrivateHiddenNumbers: Boolean = false,
@@ -75,7 +76,7 @@ data class TrueWaveSettings(
     val defaultCountryCode: String = "+91",
     val networkTimeoutMs: Int = 2500,
     val wifiOnlyLookup: Boolean = false,
-    val demoModeEnabled: Boolean = true,
+    val demoModeEnabled: Boolean = false,
     val webhookEnabled: Boolean = false,
     val webhookUrlTemplate: String = "",
     val webhookMethod: String = "GET",
@@ -87,5 +88,6 @@ data class TrueWaveSettings(
     // Privacy, Storage & Onboarding
     val appLockEnabled: Boolean = false,
     val cacheTtl: CacheTtlOption = CacheTtlOption.DAYS_30,
-    val onboardingCompleted: Boolean = false
+    val onboardingCompleted: Boolean = false,
+    val tokenBannerDismissed: Boolean = false
 )

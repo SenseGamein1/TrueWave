@@ -1,7 +1,9 @@
 package com.truewave.callerid.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
@@ -232,11 +234,27 @@ fun CallerProfileCard(
     if (showNoteDialog) {
         var nickname by remember { mutableStateOf(if (profile.source == LookupSource.LOCAL_TAG) profile.displayName else "") }
         var note by remember { mutableStateOf(profile.customNote) }
+        val quickTags = listOf("Delivery", "Courier", "Bank", "Work", "Family", "Scam", "Loan", "Sales")
         AlertDialog(
             onDismissRequest = { showNoteDialog = false },
             title = { Text("Custom Tag & Note") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quick Category", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        quickTags.forEach { tag ->
+                            FilterChip(
+                                selected = note.contains(tag, ignoreCase = true),
+                                onClick = {
+                                    note = if (note.isBlank()) tag else if (note.contains(tag, true)) note else "$note • $tag"
+                                },
+                                label = { Text(tag, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = nickname,
                         onValueChange = { nickname = it },

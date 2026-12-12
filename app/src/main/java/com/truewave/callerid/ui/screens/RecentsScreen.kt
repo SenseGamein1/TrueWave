@@ -45,11 +45,32 @@ fun RecentsScreen(
     permissionHealth: PermissionHealth,
     onRequestCallLogPermission: () -> Unit,
     onNavigateToProtection: () -> Unit,
+    onNavigateToSearch: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val recents by viewModel.recents.collectAsState()
     val filter by viewModel.recentsFilter.collectAsState()
     val isBatch by viewModel.isBatchLookingUp.collectAsState()
+
+    val counts = remember(recents, settings.spamScoreThreshold) {
+        RecentsFilter.entries.associateWith { f ->
+            recents.count { item ->
+                val p = item.profile
+                when (f) {
+                    RecentsFilter.ALL -> true
+                    RecentsFilter.MISSED -> item.direction == CallDirection.MISSED
+                    RecentsFilter.INCOMING -> item.direction == CallDirection.INCOMING
+                    RecentsFilter.OUTGOING -> item.direction == CallDirection.OUTGOING
+                    RecentsFilter.SPAM -> (p?.spamScore ?: 0) >= settings.spamScoreThreshold ||
+                        p?.verdict == SpamVerdict.HIGH_RISK_SPAM || p?.verdict == SpamVerdict.SUSPECTED_SPAM
+                    RecentsFilter.UNKNOWN -> item.contactName.isNullOrBlank() &&
+                        (p == null || p.source == LookupSource.UNKNOWN || p.source == LookupSource.OFFLINE_RULE)
+                    RecentsFilter.BLOCKED -> p?.isBlocked == true || item.direction == CallDirection.REJECTED
+                }
+            }
+        }
+    }
 
     val filtered = remember(recents, filter, settings.spamScoreThreshold) {
         recents.filter { item ->
@@ -68,9 +89,10 @@ fun RecentsScreen(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // Top Header + Signal Wave Character Motif + Batch Lookup
-        val style = LocalTrueWaveThemeStyle.current
+    val style = LocalTrueWaveThemeStyle.current
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Header + Signal Wave Character Motif + Batch Lookup
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -117,15 +139,15 @@ fun RecentsScreen(
                     )
                     Text(
                         text = if (settings.masterSpamShieldEnabled) {
-                            "${style.character.label} • Shield On"
+                            "${style.character.label} • Blocking On"
                         } else {
-                            "Shield Paused"
+                            "${style.character.label} • Caller ID Ready"
                         },
                         style = MaterialTheme.typography.labelMedium,
                         color = if (settings.masterSpamShieldEnabled) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.error
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
@@ -148,15 +170,15 @@ fun RecentsScreen(
 
                 IconButton(onClick = onNavigateToProtection) {
                     Icon(
-                        imageVector = if (settings.masterSpamShieldEnabled) Icons.Rounded.VerifiedUser else Icons.Rounded.GppMaybe,
+                        imageVector = if (settings.masterSpamShieldEnabled) Icons.Rounded.VerifiedUser else Icons.Rounded.Shield,
                         contentDescription = "Spam Shield",
-                        tint = if (settings.masterSpamShieldEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        tint = if (settings.masterSpamShieldEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
 
-        // Filter Chips
+        // Filter Chips with live counts
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,11 +187,46 @@ fun RecentsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             RecentsFilter.entries.forEach { entry ->
+                val count = counts[entry] ?: 0
+                val chipLabel = if (count > 0 && entry != RecentsFilter.ALL) "${entry.label} ($count)" else entry.label
                 FilterChip(
                     selected = filter == entry,
                     onClick = { viewModel.setRecentsFilter(entry) },
-                    label = { Text(entry.label) }
+                    label = { Text(chipLabel) }
                 )
+            }
+        }
+
+        // Non-blocking Connect Caller ID Key banner in real user mode
+        if (settings.truecallerInstallationId.isBlank() && !settings.demoModeEnabled && !settings.tokenBannerDismissed) {
+            TrueWaveCard(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Rounded.Key, null, tint = MaterialTheme.colorScheme.primary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Connect Live Caller ID", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Add your Truecaller installationId or Webhook in Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FilledTonalButton(
+                        onClick = onNavigateToSettings,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Setup") }
+                    IconButton(
+                        onClick = { viewModel.updateSettings { it.copy(tokenBannerDismissed = true) } },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(Icons.Rounded.Close, "Dismiss", modifier = Modifier.size(16.dp))
+                    }
+                }
             }
         }
 
@@ -217,28 +274,76 @@ fun RecentsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(
                     items = filtered,
                     key = { "${it.id}_${it.normalizedNumber}" }
                 ) { item ->
-                    RecentCallRow(
-                        item = item,
-                        settings = settings,
-                        onClick = { viewModel.openCallDetail(item) },
-                        onLookupClick = { viewModel.lookupSingleRecent(item) },
-                        onCallClick = { viewModel.dialNumber(item.normalizedNumber.ifBlank { item.rawNumber }) },
-                        onWhatsAppClick = { viewModel.openWhatsApp(item.normalizedNumber.ifBlank { item.rawNumber }) },
-                        onBlockClick = {
-                            val num = item.normalizedNumber.ifBlank { item.rawNumber }
-                            val currentlyBlocked = item.profile?.isBlocked == true
-                            viewModel.saveCustomTag(number = num, isBlocked = !currentlyBlocked)
+                    val targetNum = item.normalizedNumber.ifBlank { item.rawNumber }
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { value ->
+                            when (value) {
+                                SwipeToDismissBoxValue.StartToEnd -> if (targetNum.isNotBlank()) viewModel.dialNumber(targetNum)
+                                SwipeToDismissBoxValue.EndToStart -> if (targetNum.isNotBlank()) viewModel.openWhatsApp(targetNum)
+                                SwipeToDismissBoxValue.Settled -> Unit
+                            }
+                            false
                         }
                     )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {
+                            val dir = dismissState.dismissDirection
+                            val bg = when (dir) {
+                                SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.primaryContainer
+                                SwipeToDismissBoxValue.EndToStart -> Color(0xFF064E3B)
+                                else -> Color.Transparent
+                            }
+                            Surface(shape = style.cardShape, color = bg, modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
+                                ) {
+                                    if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                                        Icon(Icons.Rounded.Call, "Call", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                                        Icon(Icons.AutoMirrored.Rounded.Chat, "WhatsApp", tint = Color(0xFFA7F3D0))
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        RecentCallRow(
+                            item = item,
+                            settings = settings,
+                            onClick = { viewModel.openCallDetail(item) },
+                            onLookupClick = { viewModel.lookupSingleRecent(item) },
+                            onCallClick = { viewModel.dialNumber(targetNum) },
+                            onWhatsAppClick = { viewModel.openWhatsApp(targetNum) },
+                            onBlockClick = {
+                                val currentlyBlocked = item.profile?.isBlocked == true
+                                viewModel.saveCustomTag(number = targetNum, isBlocked = !currentlyBlocked)
+                            }
+                        )
+                    }
                 }
             }
+        }
+        }
+
+        FloatingActionButton(
+            onClick = onNavigateToSearch,
+            shape = style.pillShape,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        ) {
+            Icon(Icons.Rounded.Dialpad, "Quick Lookup")
         }
     }
 }

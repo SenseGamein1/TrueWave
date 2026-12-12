@@ -2,6 +2,10 @@ package com.truewave.callerid.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -69,63 +74,88 @@ fun ProtectionScreen(
             )
         }
 
-        // Master Shield Hero Card
+        // Block Spam Calls Hero Card
         item {
             val active = settings.masterSpamShieldEnabled
             val style = LocalTrueWaveThemeStyle.current
-            val heroBg = if (active) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (style.isDark) 0.55f else 0.72f)
+            val heroStart = if (active) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (style.isDark) 0.72f else 0.85f)
             } else {
-                style.semantic.spamContainer
+                MaterialTheme.colorScheme.surfaceContainerHigh
             }
-            val heroTint = if (active) MaterialTheme.colorScheme.primary else style.semantic.spamAccent
+            val heroEnd = if (active) {
+                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (style.isDark) 0.45f else 0.6f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            }
+            val heroBrush = if (style.useGradients && active) {
+                Brush.linearGradient(listOf(heroStart, heroEnd))
+            } else null
+            val heroTint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             TrueWaveCard(
-                containerColor = heroBg,
-                borderColor = heroTint.copy(alpha = 0.35f),
+                containerColor = heroStart,
+                backgroundBrush = heroBrush,
+                borderColor = if (active) heroTint.copy(alpha = 0.42f) else MaterialTheme.colorScheme.outlineVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(modifier = Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(color = heroTint.copy(alpha = 0.14f))
-                            drawCircle(
-                                color = heroTint.copy(alpha = 0.35f),
-                                style = Stroke(width = 1.5.dp.toPx())
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(modifier = Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawCircle(color = heroTint.copy(alpha = 0.14f))
+                                drawCircle(
+                                    color = heroTint.copy(alpha = 0.35f),
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                            Icon(
+                                imageVector = if (active) Icons.Rounded.VerifiedUser else Icons.Rounded.Shield,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = heroTint
                             )
                         }
-                        Icon(
-                            imageVector = if (active) Icons.Rounded.VerifiedUser else Icons.Rounded.GppBad,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = heroTint
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (active) "Master Spam Shield Active" else "Spam Shield Paused",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (active) {
-                                "Blocking spammers ≥${settings.spamScoreThreshold}/10 • ${rules.count { it.enabled }} active rules"
-                            } else {
-                                "Tap to resume real-time call screening"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = active,
-                        onCheckedChange = { checked ->
-                            viewModel.updateSettings { it.copy(masterSpamShieldEnabled = checked) }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (active) "Block Spam Calls: ON" else "Block Spam Calls: OFF",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (active) {
+                                    "Blocking spammers ≥${settings.spamScoreThreshold}/10 • ${rules.count { it.enabled }} active rules"
+                                } else {
+                                    "Caller ID stays active • Turn on anytime to auto-block spam"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    )
+                        Switch(
+                            checked = active,
+                            onCheckedChange = { checked ->
+                                viewModel.updateSettings { it.copy(masterSpamShieldEnabled = checked) }
+                            }
+                        )
+                    }
+
+                    // 1-Tap Sensitivity Presets
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            8 to "Relaxed (8+)",
+                            6 to "Balanced (6+)",
+                            4 to "Strict (4+)"
+                        ).forEach { (thresh, label) ->
+                            FilterChip(
+                                selected = settings.spamScoreThreshold == thresh,
+                                onClick = { viewModel.updateSettings { it.copy(spamScoreThreshold = thresh) } },
+                                label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -492,6 +522,12 @@ private fun CallInsightsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Pure Compose Canvas Ring Gauge for Cache Hit Rate
+                val style = LocalTrueWaveThemeStyle.current
+                val animatedSweep by animateFloatAsState(
+                    targetValue = 3.6f * cacheRate,
+                    animationSpec = if (style.ultraLite) snap() else tween(600, easing = FastOutSlowInEasing),
+                    label = "ringSweep"
+                )
                 Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val stroke = 7.dp.toPx()
@@ -505,7 +541,7 @@ private fun CallInsightsCard(
                         drawArc(
                             color = primary,
                             startAngle = -90f,
-                            sweepAngle = 3.6f * cacheRate,
+                            sweepAngle = animatedSweep,
                             useCenter = false,
                             style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )

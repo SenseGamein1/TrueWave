@@ -81,6 +81,9 @@ class MainViewModel @Inject constructor(
     val cacheCount: StateFlow<Int> = lookupRepository.observeCacheCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
+    val cachedCallers: StateFlow<List<CallerCacheEntity>> = lookupRepository.observeAllCache()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val rules: StateFlow<List<BlockRuleEntity>> = lookupRepository.observeRules()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 

@@ -50,6 +50,7 @@ data class TrueWaveThemeStyle(
     val surfaceStyle: SurfaceStyle = SurfaceStyle.TONAL,
     val ultraLite: Boolean = false,
     val showMonograms: Boolean = true,
+    val useGradients: Boolean = true,
     val isDark: Boolean = true,
     val semantic: TrueWaveSemanticColors = DefaultDarkSemantics
 ) {
@@ -180,7 +181,11 @@ object TrueWavePalettes {
         MaterialPalettePreset("terracotta", "Terracotta", Color(0xFFFB923C), Color(0xFFC2410C), Color(0xFFFACC15)),
         MaterialPalettePreset("mint", "Mint", Color(0xFF34D399), Color(0xFF10B981), Color(0xFF60A5FA)),
         MaterialPalettePreset("midnight", "Midnight", Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFC084FC)),
-        MaterialPalettePreset("graphite", "Graphite", Color(0xFFA1A1AA), Color(0xFF52525B), Color(0xFF22D3EE))
+        MaterialPalettePreset("graphite", "Graphite", Color(0xFFA1A1AA), Color(0xFF52525B), Color(0xFF22D3EE)),
+        MaterialPalettePreset("aurora", "Aurora", Color(0xFF2DD4BF), Color(0xFF0EA5E9), Color(0xFFA78BFA)),
+        MaterialPalettePreset("rose_gold", "Rose Gold", Color(0xFFFB7185), Color(0xFFE11D48), Color(0xFFFBBF24)),
+        MaterialPalettePreset("cyber_cyan", "Cyber Cyan", Color(0xFF22D3EE), Color(0xFF0891B2), Color(0xFFF472B6)),
+        MaterialPalettePreset("espresso", "Espresso", Color(0xFFD97706), Color(0xFF92400E), Color(0xFF10B981))
     )
 
     fun find(id: String): MaterialPalettePreset = all.firstOrNull { it.id == id } ?: all.first()
@@ -370,6 +375,7 @@ fun TrueWaveTheme(
         surfaceStyle = settings.surfaceStyle,
         ultraLite = settings.ultraLiteMode || isBasic,
         showMonograms = settings.showMonogramAvatars,
+        useGradients = settings.gradientHeroCards && !isBasic && !settings.ultraLiteMode,
         isDark = isDark,
         semantic = if (isDark) DefaultDarkSemantics else DefaultLightSemantics
     )

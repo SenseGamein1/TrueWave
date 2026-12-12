@@ -213,7 +213,9 @@ class MainActivity : FragmentActivity() {
                                     settings = settings,
                                     permissionHealth = permissionHealth,
                                     onRequestCallLogPermission = requestRuntimePerms,
-                                    onNavigateToProtection = { currentTab = StartupTab.PROTECTION }
+                                    onNavigateToProtection = { currentTab = StartupTab.PROTECTION },
+                                    onNavigateToSearch = { currentTab = StartupTab.SEARCH },
+                                    onNavigateToSettings = { currentTab = StartupTab.SETTINGS }
                                 )
                                 StartupTab.SEARCH -> SearchScreen(
                                     viewModel = viewModel,
@@ -439,7 +441,7 @@ private fun OnboardingDialog(
                     }
                 }
                 Text(
-                    "Demo Mode is active by default so you can explore every feature right away.",
+                    "TrueWave starts in real Caller ID mode with auto-blocking OFF by default — turn on Block Spam Calls anytime in the Shield tab, and add your Truecaller key in Settings.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
