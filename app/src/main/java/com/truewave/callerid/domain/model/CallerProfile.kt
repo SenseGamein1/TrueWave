@@ -114,6 +114,16 @@ enum class PostCallAction(val label: String) {
     ADD_NOTE("Add Note")
 }
 
+enum class OverlayPresentationMode(
+    val label: String,
+    val tagline: String
+) {
+    DYNAMIC_ISLAND("Dynamic Island", "Top notch pill · Never blocks Answer/Cut"),
+    HORIZON_RIBBON("Horizon Strip", "Slim top bar with luminous acoustic crest"),
+    SIDE_BEACON("Edge Beacon", "Compact side chip · Tap to unfold details"),
+    CONTACT_POSTER("Contact Poster", "Full artwork card · Positioned above Cut")
+}
+
 enum class CallOverlayStyle(val label: String) {
     COMPACT("Compact"),
     STANDARD("Standard"),

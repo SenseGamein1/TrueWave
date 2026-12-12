@@ -48,6 +48,7 @@ class SettingsRepository @Inject constructor(
         val OVERLAY_OUTGOING = booleanPreferencesKey("overlay_outgoing")
         val OVERLAY_SKIP_SAVED = booleanPreferencesKey("overlay_skip_saved")
         val OVERLAY_STYLE = stringPreferencesKey("overlay_style")
+        val OVERLAY_PRESENTATION = stringPreferencesKey("overlay_presentation")
         val OVERLAY_POS = stringPreferencesKey("overlay_pos")
         val OVERLAY_DRAG_Y = intPreferencesKey("overlay_drag_y")
         val OVERLAY_AUTO_HIDE_SEC = intPreferencesKey("overlay_auto_hide_sec")
@@ -161,6 +162,7 @@ class SettingsRepository @Inject constructor(
             overlayOutgoingEnabled = p[Keys.OVERLAY_OUTGOING] ?: false,
             overlaySkipSavedContacts = p[Keys.OVERLAY_SKIP_SAVED] ?: true,
             overlayStyle = enumOrDefault(p[Keys.OVERLAY_STYLE], CallOverlayStyle.STANDARD),
+            overlayPresentationMode = enumOrDefault(p[Keys.OVERLAY_PRESENTATION], OverlayPresentationMode.DYNAMIC_ISLAND),
             overlayDefaultPosition = enumOrDefault(p[Keys.OVERLAY_POS], OverlayDefaultPosition.CENTER),
             overlayDraggedOffsetY = p[Keys.OVERLAY_DRAG_Y] ?: 0,
             overlayAutoHideSeconds = p[Keys.OVERLAY_AUTO_HIDE_SEC] ?: 15,
@@ -239,6 +241,7 @@ class SettingsRepository @Inject constructor(
         p[Keys.OVERLAY_OUTGOING] = next.overlayOutgoingEnabled
         p[Keys.OVERLAY_SKIP_SAVED] = next.overlaySkipSavedContacts
         p[Keys.OVERLAY_STYLE] = next.overlayStyle.name
+        p[Keys.OVERLAY_PRESENTATION] = next.overlayPresentationMode.name
         p[Keys.OVERLAY_POS] = next.overlayDefaultPosition.name
         p[Keys.OVERLAY_DRAG_Y] = next.overlayDraggedOffsetY
         p[Keys.OVERLAY_AUTO_HIDE_SEC] = next.overlayAutoHideSeconds

@@ -366,8 +366,8 @@ fun SettingsScreen(
                 AccordionHeaderRow(
                     icon = Icons.Rounded.Layers,
                     badgeColor = Color(0xFF6366F1),
-                    title = "Pre-Call Ringing Overlay",
-                    summary = if (settings.overlayIncomingEnabled) "${settings.overlayStyle.label} · Active" else "Disabled",
+                    title = "Pre-Call Ringing Experience",
+                    summary = if (settings.overlayIncomingEnabled) "${settings.overlayPresentationMode.label} · Clear of Answer/Cut" else "Disabled",
                     expanded = expandedSection == "overlay",
                     onToggle = { expandedSection = if (expandedSection == "overlay") "" else "overlay" }
                 )
@@ -376,7 +376,43 @@ fun SettingsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        SettingSwitch("Show on Incoming Calls", "Floating card only while ringing", settings.overlayIncomingEnabled) { v ->
+                        Text("Presentation Style (Dialer-Safe)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OverlayPresentationMode.entries.chunked(2).forEach { rowModes ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    rowModes.forEach { mode ->
+                                        val selected = settings.overlayPresentationMode == mode
+                                        Surface(
+                                            onClick = { viewModel.updateSettings { it.copy(overlayPresentationMode = mode) } },
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            border = BorderStroke(
+                                                width = if (selected) 1.4.dp else 0.75.dp,
+                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                            ),
+                                            modifier = Modifier.weight(1f).applePressScale()
+                                        ) {
+                                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                Text(
+                                                    text = mode.label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = mode.tagline,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        SettingSwitch("Show on Incoming Calls", "Coordinated overlay only while ringing", settings.overlayIncomingEnabled) { v ->
                             viewModel.updateSettings { it.copy(overlayIncomingEnabled = v) }
                         }
                         SettingSwitch("Show on Outgoing Calls", "Optional card when dialing", settings.overlayOutgoingEnabled) { v ->
@@ -397,16 +433,18 @@ fun SettingsScreen(
                         SettingSwitch("Tap Card to Dismiss", "Dismiss overlay immediately on tap", settings.overlayTapToDismiss) { v ->
                             viewModel.updateSettings { it.copy(overlayTapToDismiss = v) }
                         }
-                        Text("Card Style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text("Detail Level", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CallOverlayStyle.entries.forEach { st ->
                                 FilterChip(selected = settings.overlayStyle == st, onClick = { viewModel.updateSettings { it.copy(overlayStyle = st) } }, label = { Text(st.label) })
                             }
                         }
-                        Text("Default Position", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OverlayDefaultPosition.entries.forEach { pos ->
-                                FilterChip(selected = settings.overlayDefaultPosition == pos, onClick = { viewModel.updateSettings { it.copy(overlayDefaultPosition = pos) } }, label = { Text(pos.label) })
+                        if (settings.overlayPresentationMode == OverlayPresentationMode.CONTACT_POSTER) {
+                            Text("Poster Position (Cut-Safe)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OverlayDefaultPosition.entries.forEach { pos ->
+                                    FilterChip(selected = settings.overlayDefaultPosition == pos, onClick = { viewModel.updateSettings { it.copy(overlayDefaultPosition = pos) } }, label = { Text(pos.label) })
+                                }
                             }
                         }
                         val autoHideLabel = if (settings.overlayAutoHideSeconds == 0) "Until Hangup" else "${settings.overlayAutoHideSeconds}s"

@@ -29,6 +29,7 @@ data class TrueWaveSettings(
     val overlayOutgoingEnabled: Boolean = false,
     val overlaySkipSavedContacts: Boolean = true,
     val overlayStyle: CallOverlayStyle = CallOverlayStyle.STANDARD,
+    val overlayPresentationMode: OverlayPresentationMode = OverlayPresentationMode.DYNAMIC_ISLAND,
     val overlayDefaultPosition: OverlayDefaultPosition = OverlayDefaultPosition.CENTER,
     val overlayDraggedOffsetY: Int = 0,
     val overlayAutoHideSeconds: Int = 15, // 0 = until hangup

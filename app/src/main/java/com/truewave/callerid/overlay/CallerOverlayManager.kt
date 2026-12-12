@@ -20,6 +20,7 @@ import com.truewave.callerid.data.settings.SettingsRepository
 import com.truewave.callerid.data.settings.TrueWaveSettings
 import com.truewave.callerid.domain.model.CallerProfile
 import com.truewave.callerid.domain.model.OverlayDefaultPosition
+import com.truewave.callerid.domain.model.OverlayPresentationMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,9 +78,59 @@ class CallerOverlayManager @Inject constructor(
 
             if (composeView == null) {
                 attachOverlay(settings)
+            } else {
+                updateWindowLayout(settings)
             }
             scheduleTimeouts(settings)
         }
+    }
+
+    private fun dp(value: Int): Int =
+        (value * context.resources.displayMetrics.density).roundToInt()
+
+    private fun computeLayoutGeometry(settings: TrueWaveSettings): Triple<Int, Int, Int> {
+        val screenH = context.resources.displayMetrics.heightPixels
+        return when (settings.overlayPresentationMode) {
+            OverlayPresentationMode.DYNAMIC_ISLAND -> Triple(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                dp(36)
+            )
+            OverlayPresentationMode.HORIZON_RIBBON -> Triple(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                dp(42)
+            )
+            OverlayPresentationMode.SIDE_BEACON -> Triple(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END,
+                dp(132)
+            )
+            OverlayPresentationMode.CONTACT_POSTER -> {
+                val yPos = when (settings.overlayDefaultPosition) {
+                    OverlayDefaultPosition.TOP -> dp(42)
+                    OverlayDefaultPosition.CENTER -> (screenH * 0.14f).roundToInt()
+                    OverlayDefaultPosition.BOTTOM -> (screenH * 0.30f).roundToInt()
+                    OverlayDefaultPosition.REMEMBER_DRAGGED ->
+                        settings.overlayDraggedOffsetY.coerceIn(dp(28), (screenH * 0.42f).roundToInt())
+                }
+                Triple(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                    yPos
+                )
+            }
+        }
+    }
+
+    private fun updateWindowLayout(settings: TrueWaveSettings) {
+        val lp = overlayLayoutParams ?: return
+        val view = composeView ?: return
+        val (w, grav, yPos) = computeLayoutGeometry(settings)
+        lp.width = w
+        lp.gravity = grav
+        lp.y = yPos
+        runCatching { windowManager?.updateViewLayout(view, lp) }
     }
 
     fun updateProfile(profile: CallerProfile) {
@@ -107,15 +158,10 @@ class CallerOverlayManager @Inject constructor(
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        val initialY = when (settings.overlayDefaultPosition) {
-            OverlayDefaultPosition.TOP -> -360
-            OverlayDefaultPosition.CENTER -> 0
-            OverlayDefaultPosition.BOTTOM -> 360
-            OverlayDefaultPosition.REMEMBER_DRAGGED -> settings.overlayDraggedOffsetY
-        }
+        val (initialWidth, initialGravity, initialY) = computeLayoutGeometry(settings)
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
+            initialWidth,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -123,7 +169,7 @@ class CallerOverlayManager @Inject constructor(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.CENTER_VERTICAL or Gravity.CENTER_HORIZONTAL
+            gravity = initialGravity
             y = initialY
         }
         overlayLayoutParams = params
@@ -139,12 +185,13 @@ class CallerOverlayManager @Inject constructor(
                 val st by uiState.collectAsState()
                 val cfg by settingsState.collectAsState()
                 if (st.visible) {
+                    val maxDragY = (context.resources.displayMetrics.heightPixels * 0.56f).roundToInt()
                     CallerOverlayContent(
                         state = st,
                         settings = cfg,
                         onDragDeltaY = { dy ->
                             val lp = overlayLayoutParams ?: return@CallerOverlayContent
-                            lp.y = (lp.y + dy.roundToInt()).coerceIn(-700, 700)
+                            lp.y = (lp.y + dy.roundToInt()).coerceIn(dp(16), maxDragY)
                             runCatching { windowManager?.updateViewLayout(this, lp) }
                         },
                         onDragFinished = {

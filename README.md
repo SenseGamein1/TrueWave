@@ -15,7 +15,7 @@
 
   <p>
     <a href="https://github.com/SenseGamein1/TrueWave/releases/latest">
-      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.21_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
+      <img src="https://img.shields.io/badge/⬇_Download_Latest_APK_(3.22_MB)-0EA5E9?style=for-the-badge&logo=android&logoColor=white" height="48" alt="Download Latest APK" />
     </a>
   </p>
   <sub>Universal Signed APK • Android 7.0 – 15 • Zero Ads • Zero Trackers</sub>
@@ -87,7 +87,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 | :--- | :---: | :---: |
 | **Ads, Subscriptions & Upsells** | **Zero (100% Free & Open-Source)** | Heavy banners, video ads & paywalls |
 | **Post-Call Experience** | **Clean Android Notification Only** | Intrusive full-screen popups & ad banners |
-| **APK Size** | **~3.21 MB (R8 Minified)** | 60 MB – 140 MB+ |
+| **APK Size** | **~3.22 MB (R8 Minified)** | 60 MB – 140 MB+ |
 | **2GB RAM Phone Smoothness** | **Locked 60fps + Ultra-Lite Mode** | Background bloat & persistent services |
 | **Blur / Heavy Shaders** | **Zero (Pure Material You Tonal Surfaces)** | Laggy overdraw & battery drain |
 | **Privacy & Token Encryption** | **Local Room Cache + Android Keystore AES-256-GCM** | Uploads your entire phonebook |
@@ -97,7 +97,7 @@ Because sideloaded APKs don't come from the Play Store, Android 13+ / Samsung On
 ## Feature Breakdown
 
 - **TrueWave Prism Signature Look & Call Wrapped:** Launches by default in the signature **TrueWave Prism** artistic palette (Obsidian-Indigo + Electric Sky + Iris + Aurora Teal), accompanied by a new geometric **TrueWave Acoustic Crest** icon & **Call Wrapped** — an interactive Spotify-Wrapped-style on-device story recap of your calls, peak calling hours, top contacts, and minutes saved.
-- **Flagship Contact-Poster & Dynamic-Island Ringing Overlay:** Material 3 Expressive floating card (`WindowManager`) pops *only* while ringing (plus optional outgoing toggle) — featuring multi-stop studio poster gradients, twin `Canvas` acoustic wave ribbons matching the TrueWave logo, Dynamic-Island top status pill with a 5-bar equalizer, dual concentric radar rings with orbital arc shimmer around real caller photos, spam gauge bar, and tactile action pills, dismissing the instant the call ends.
+- **Dialer-Coordinated Pre-Call Experiences (4 Switchable Modes):** Never blocks your phone's **Answer / Decline** buttons! Choose between **Dynamic Island** *(default top notch pill with unfoldable caller details)*, **Horizon Strip** *(slim top companion bar with luminous acoustic crest)*, **Edge Beacon** *(minimal right-edge chip with vertical status strip)*, or full **Contact Poster** *(multi-stop studio gradients, twin `Canvas` wave ribbons, dual concentric radar pulses, and orbital shimmer)* — dismissing the instant a call ends.
 - **Real Contact & Caller Profile Photos:** Loads real Android contact photo URIs (`content://`) and lookup avatar URLs (`https://`) with smooth crossfade onto Recents cards, Contact-Poster sheets, and the Pre-Call Ringing Overlay (with gradient monogram fallback).
 - **Floating Capsule Dock & Grouped Apple-Style UI:** Hovering capsule bottom navigation, date-grouped Recents with inset hairlines, Spotlight unified Search bar with circular quick numpad, 240° sweeping Shield Dial with 2x2 Bento stats and smooth Bezier spline analytics, and collapsible grouped Settings with colorful icon badges.
 - **Notification-Only Post-Call Summary:** Shows Caller Name, Direction & Duration, Spam Status, Carrier/Region, and up to **3 customizable action buttons** — zero post-call screen popups.

@@ -88,6 +88,7 @@ class BackupRoundTripTest {
         assertFalse(defaults.masterSpamShieldEnabled)
         assertFalse(defaults.dynamicMonet)
         assertEquals("truewave_signature", defaults.paletteId)
+        assertEquals(OverlayPresentationMode.DYNAMIC_ISLAND, defaults.overlayPresentationMode)
         assertTrue(defaults.postCallNotificationEnabled)
         assertTrue(defaults.postCallUnknownOnly)
         assertTrue(defaults.gradientHeroCards)
